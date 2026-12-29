@@ -195,7 +195,7 @@ pub fn slugify_heading(s string) string {
 }
 
 // table_of_contents extracts an `<ul>` of nested heading links from a
-// Markdown source, skipping headings inside fenced code blocks.
+// Markdown source, skipping headings inside fenced code and HTML blocks.
 pub fn table_of_contents(src string) string {
 	mut headings := []Heading{}
 	lines := src.split_into_lines()
@@ -205,7 +205,7 @@ pub fn table_of_contents(src string) string {
 		l := lines[i]
 		t := l.trim_left(' ')
 		code = code.next(lines, i)
-		if code.inside {
+		if code.inside || code.open.html {
 			i++
 			continue
 		}

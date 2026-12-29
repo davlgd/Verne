@@ -118,47 +118,56 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 	return end
 }
 
-// OpenBlock tells what the last line gathered for an item belongs to. Only text
+// OpenBlock tells what the last line read belongs to. In a list item, only text
 // can go on without indentation.
 struct OpenBlock {
-	text  bool
-	table bool
-	html  bool
-	fence string // the run of characters that opened it, '' outside code
+	text   bool
+	header bool // the text is one line, that can be the header of a table
+	table  bool
+	html   bool
+	fence  string // the run of characters that opened it, '' outside code
 }
 
-// next returns the block open once `line` is read.
+// goes_on_with reports whether `line` only adds to the open text or HTML block,
+// whatever it looks like.
+fn (b OpenBlock) goes_on_with(line string) bool {
+	return b.html || (b.text && !interrupts_paragraph(line))
+}
+
+// next returns the block open once `line` is read. The indentation of the item
+// that holds it has been removed.
 fn (b OpenBlock) next(line string) OpenBlock {
-	// The renderer strips the indentation of the item, tabs included.
-	fence := next_fence(b.fence, line.trim_left(' \t'))
+	goes_on := b.goes_on_with(line)
+	fence := if goes_on { '' } else { next_fence(b.fence, line) }
 	if b.fence != '' || fence != '' {
 		return OpenBlock{
 			fence: fence
 		}
 	}
-	trimmed := line.trim_left(' \t')
-	if trimmed == '' {
+	if line.trim_space() == '' {
 		return OpenBlock{}
 	}
-	text := after_markers(trimmed)
-	starts_item := text.len < trimmed.len
-	starts_html := if starts_item {
-		starts_block_tag(text)
-	} else {
-		!b.text && is_html_block_start(text)
-	}
-	if b.html || starts_html {
-		return OpenBlock{
-			html: true
-		}
-	}
-	if line.contains('|') && (b.table || is_table_separator(line)) {
+	if (b.table && line.contains('|')) || (b.header && is_table_separator(line)) {
 		return OpenBlock{
 			table: true
 		}
 	}
+	if goes_on {
+		return OpenBlock{
+			text: b.text
+			html: b.html
+		}
+	}
+	text := strip_margin(after_markers(line))
+	if starts_block_tag(text) || is_html_block_start(line) {
+		return OpenBlock{
+			html: true
+		}
+	}
+	is_text := text != '' && !text.starts_with('>') && !interrupts_paragraph(text)
 	return OpenBlock{
-		text: text != '' && !text.starts_with('>') && !interrupts_paragraph(text)
+		text:   is_text
+		header: is_text && text.contains('|')
 	}
 }
 
@@ -186,41 +195,42 @@ fn next_fence(open string, line string) string {
 	return text[..fence_open_len(text)]
 }
 
+// OpenItem is a list item that the next lines can belong to.
+struct OpenItem {
+	needed int // columns a line needs to stay in the item
+	text   int // columns before the text of the item
+}
+
 // BlockTracker follows the list items and the code blocks of a source read line by
 // line.
 struct BlockTracker {
 	open   OpenBlock
-	items  []int // columns a line needs to stay in each open list item
-	inside bool  // the line belongs to a code block, its fences included
-	edge   bool  // the line is a fence
+	items  []OpenItem
+	inside bool // the line belongs to a code block, its fences included
+	edge   bool // the line is a fence
 }
 
 // next returns the state once the line at `i` is read. A block ends with the list
 // item that holds it, even without a closing fence.
 fn (c BlockTracker) next(lines []string, i int) BlockTracker {
-	line := lines[i]
+	mut line := lines[i]
 	mut open := c.open
 	mut items := c.items.clone()
 	if items.len > 0 {
 		indent := indent_of(line)
-		if indent < items.last() && line.trim_space() != ''
+		if indent < items.last().needed && line.trim_space() != ''
 			&& !(open.text && is_wrapped_text(lines, i)) {
-			items = items.filter(indent >= it)
+			items = items.filter(indent >= it.needed)
 			open = OpenBlock{}
 		}
 	}
 	was_code := open.fence != ''
-	if !was_code && !open.html {
-		items << item_indents(line)
+	column := if items.len > 0 { items.last().text } else { 0 }
+	line = dedent(line, column)
+	if !was_code && !open.goes_on_with(line) {
+		items << started_items(line, column)
 	}
-	// Outside a list, only the fences matter.
-	open = if items.len > 0 {
-		open.next(line)
-	} else {
-		OpenBlock{
-			fence: next_fence(open.fence, line)
-		}
-	}
+	open = open.next(line)
 	is_code := open.fence != ''
 	return BlockTracker{
 		open:   open
@@ -236,19 +246,22 @@ fn item_marker(line string) ?ListMarker {
 	return if is_hr(line.trim_space()) { none } else { list_marker(line) }
 }
 
-// item_indents returns, for each list item started on `line`, the columns that
-// keep a later line in it.
-fn item_indents(line string) []int {
-	mut needed := []int{}
+// started_items returns the list items started on `line`, whose first `column`
+// columns have been removed.
+fn started_items(line string, column int) []OpenItem {
+	mut items := []OpenItem{}
 	mut text := line
-	mut column := 0
+	mut start := column
 	for _ in 0 .. max_depth {
 		marker := item_marker(text) or { break }
-		needed << column + marker.indent + 2
-		column += marker.width
+		items << OpenItem{
+			needed: start + marker.indent + 2
+			text:   start + marker.width
+		}
+		start += marker.width
 		text = marker.text
 	}
-	return needed
+	return items
 }
 
 fn after_markers(line string) string {

@@ -94,7 +94,7 @@ fn (mut r Renderer) write_sitemap() ! {
 			urls << template.Value(m)
 		}
 		mut m := map[string]template.Value{}
-		m['loc'] = template.Value(r.cfg.base_url.trim_right('/') + '/${tax_name}/')
+		m['loc'] = template.Value(encode_non_ascii(r.cfg.base_url.trim_right('/') + '/${tax_name}/'))
 		m['has_lastmod'] = template.Value(all_latest > 0)
 		m['lastmod'] = template.Value(rfc3339_secs(time.unix(all_latest)))
 		urls << template.Value(m)
@@ -110,7 +110,7 @@ fn (mut r Renderer) write_robots() ! {
 		return
 	}
 	mut ctx := map[string]template.Value{}
-	ctx['sitemap'] = template.Value(r.cfg.base_url + 'sitemap.xml')
+	ctx['sitemap'] = template.Value(encode_non_ascii(r.cfg.base_url + 'sitemap.xml'))
 	body := r.engine.render(robots_template, ctx)!
 	os.write_file(os.join_path(r.output_dir, 'robots.txt'), body)!
 }
@@ -149,7 +149,7 @@ fn (mut r Renderer) write_taxonomy_rss() ! {
 		term_dir := os.join_path(tags_dir, slug)
 		os.mkdir_all(term_dir)!
 		title_term := term_title(term) + ' on ' + r.cfg.title
-		link := encode_non_ascii(r.cfg.base_url + 'tags/' + slug + '/')
+		link := r.cfg.base_url + 'tags/' + slug + '/'
 		feed_url := link + 'index.xml'
 		r.write_one_rss(term_pages, false, title_term, 'Recent content in ' + title_term, os.join_path(term_dir, 'index.xml'), link, feed_url)!
 	}
@@ -219,9 +219,9 @@ fn (mut r Renderer) write_one_rss(pages []&content.Page, suppress_desc bool, cha
 	build_date := format_rfc1123(latest)
 	mut data := map[string]template.Value{}
 	data['title'] = template.Value(channel_title)
-	data['link'] = template.Value(link)
+	data['link'] = template.Value(encode_non_ascii(link))
 	data['description'] = template.Value(channel_desc)
-	data['feed'] = template.Value(feed_url)
+	data['feed'] = template.Value(encode_non_ascii(feed_url))
 	data['lang'] = template.Value(r.cfg.locale)
 	data['build_date'] = template.Value(build_date)
 	data['items'] = template.Value(items)

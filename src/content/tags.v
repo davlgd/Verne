@@ -53,7 +53,7 @@ fn check_tag_slugs(buckets map[string][]&Page) ! {
 		}
 		if other := by_slug[slug] {
 			first := unsafe { buckets[other] }
-			if has_combining_accent(tag) != has_combining_accent(other)
+			if tag.runes().any(template.is_combining_accent(it)) != other.runes().any(template.is_combining_accent(it))
 				&& !tag.is_ascii() && !other.is_ascii() {
 				return error('tags "${other}" (${first[0].source_path}) and "${tag}" (${pages[0].source_path}) would both be written to /tags/${slug}/: their accents are not encoded the same way, copy one of them over the other')
 			}
@@ -61,10 +61,4 @@ fn check_tag_slugs(buckets map[string][]&Page) ! {
 		}
 		by_slug[slug] = tag
 	}
-}
-
-// has_combining_accent reports whether an accent of `s` is a character of its own,
-// as some editors write it: `e` then U+0301 rather than `é`.
-fn has_combining_accent(s string) bool {
-	return s.runes().any(it >= 0x300 && it <= 0x36f)
 }

@@ -139,7 +139,7 @@ fn page_date(meta map[string]yaml.Value, keys []string) !time.Time {
 fn tag_text(v yaml.Value) !string {
 	if v is bool || v is f64 {
 		// The text the author wrote is lost: `1.10` reads as 1.1, `on` as true.
-		return error('tag `${scalar_text(v) or { '' }}` reads as a number or a boolean: put it in quotes')
+		return error('a tag without quotes was read as `${scalar_text(v) or { '' }}`, a number or a boolean: write the text you meant in quotes, such as "1.10" or "on"')
 	}
 	return scalar_text(v) or { return error('a tag must be a text, not a list or a map') }
 }

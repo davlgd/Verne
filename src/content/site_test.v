@@ -407,12 +407,17 @@ fn test_distinct_tags_never_share_an_address() {
 }
 
 fn test_tags_with_another_accent_encoding_get_a_clear_error() {
-	mut site := tagged_site(['Été'], ['E\u0301te\u0301'])
-	site.build_taxonomies() or {
-		assert err.msg().contains('not encoded the same way'), err.msg()
-		return
+	for composed, decomposed in {
+		'Été':  'E\u0301te\u0301'
+		'Йога': 'И\u0306ога'
+	} {
+		mut site := tagged_site([composed], [decomposed])
+		site.build_taxonomies() or {
+			assert err.msg().contains('not encoded the same way'), err.msg()
+			continue
+		}
+		assert false, 'accepted both forms of ${composed}'
 	}
-	assert false, 'accepted both'
 }
 
 fn test_tag_text() {
