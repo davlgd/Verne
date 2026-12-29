@@ -99,15 +99,15 @@ const common_flags = [
 
 const commands = [
 	Command{
-		name: 'init'
-		args: '[DIR] [flags]'
+		name:    'init'
+		args:    '[DIR] [flags]'
 		summary: 'scaffold a new site (interactive on a TTY)'
-		about: 'Scaffolds a site in DIR (the current directory when omitted): verne.yaml,
+		about:   'Scaffolds a site in DIR (the current directory when omitted): verne.yaml,
 a starter content/ tree, static/, and — unless --theme names a theme you
 provide yourself — a minimal theme under themes/. On a TTY it prompts for
 title, base URL, locale and tagline; -y takes the defaults instead.
 Existing files are left alone; only --force rewrites verne.yaml.'
-		flags: [
+		flags:   [
 			'  DIR                   directory to scaffold (defaults to current directory)',
 			'  --title T             site title',
 			'  --theme N             bundle a starter theme named N (default: scaffold one)',
@@ -119,31 +119,31 @@ Existing files are left alone; only --force rewrites verne.yaml.'
 		]
 	},
 	Command{
-		name: 'build'
-		args: '[DIR] [flags]'
-		summary: 'render the site into <DIR>/public/'
-		about: 'Renders every page under content/ into <DIR>/public/, together with the
+		name:           'build'
+		args:           '[DIR] [flags]'
+		summary:        'render the site into <DIR>/public/'
+		about:          'Renders every page under content/ into <DIR>/public/, together with the
 fingerprinted CSS/JS bundles, the static/ files, 404.html, the sitemap,
 the RSS feed and the llms.txt outputs. The output directory is wiped
 first, so a renamed page leaves nothing stale behind. Needs `chroma` on
 PATH for code highlighting.'
 		accepts_common: true
-		flags: [
+		flags:          [
 			'  -u, --base-url URL    override the baseURL from verne.yaml',
 			'  -o, --output-dir DIR  override the output directory (defaults to <DIR>/public)',
 		]
 	},
 	Command{
-		name: 'server'
-		args: '[DIR] [flags]'
-		summary: 'render the site, then watch and serve it (default :1313)'
-		about: 'Runs the same build as `verne build`, then serves the output directory
+		name:           'server'
+		args:           '[DIR] [flags]'
+		summary:        'render the site, then watch and serve it (default :1313)'
+		about:          'Runs the same build as `verne build`, then serves the output directory
 on 127.0.0.1:1313 (or -p PORT) over plain HTTP until you stop it with
 Ctrl-C. It also watches verne.yaml and the content/, themes/ and static/
 trees: a saved edit rebuilds the site and reloads the open page. Pass
 --no-watch to serve the build as-is instead.'
 		accepts_common: true
-		flags: [
+		flags:          [
 			'  -u, --base-url URL    override the baseURL from verne.yaml',
 			'  -o, --output-dir DIR  override the output directory (defaults to <DIR>/public)',
 			'  -p, --port N          listen port (default 1313)',
@@ -152,15 +152,15 @@ trees: a saved edit rebuilds the site and reloads the open page. Pass
 		]
 	},
 	Command{
-		name: 'clean'
-		args: '[DIR] [flags]'
-		summary: 'remove the build output'
-		about: 'Removes the build output — <DIR>/public, or the directory given to
+		name:           'clean'
+		args:           '[DIR] [flags]'
+		summary:        'remove the build output'
+		about:          'Removes the build output — <DIR>/public, or the directory given to
 -o — and, with --all, the HTTP cache under <DIR>/.cache/. Refuses any
 path that sits outside the project root or that looks like a source tree
 (one holding content/, themes/, .git/ or verne.yaml).'
 		accepts_common: true
-		flags: [
+		flags:          [
 			'  -o, --output-dir DIR  remove this directory instead of <DIR>/public',
 			'  --all                 also remove caches under <DIR>/.cache/',
 		]
@@ -1573,10 +1573,10 @@ fn cmd_server(args []string) ! {
 		return error('server: -c/--config and DIR/-r are mutually exclusive (the config file pins its own root)')
 	}
 	opts := ServerOptions{
-		dir: dir
+		dir:         dir
 		config_file: config_file
-		base_url: base_url
-		output_dir: output_dir
+		base_url:    base_url
+		output_dir:  output_dir
 	}
 	cfg := resolve_server_cfg(opts)!
 	highlight.ensure_available()!
@@ -1608,10 +1608,10 @@ fn cmd_server(args []string) ! {
 		open_url(url)
 	}
 	mut server := &http.Server{
-		addr: addr
-		listener: listener
+		addr:                 addr
+		listener:             listener
 		show_startup_message: false
-		handler: handler
+		handler:              handler
 	}
 	server.listen_and_serve()
 }
@@ -1802,15 +1802,16 @@ fn (lr &LiveReload) bump() {
 // open_url asks the OS to open `url` in the user's default browser.
 // Best-effort: the spawned helper's exit code is ignored — the server still
 // runs even if no opener is installed (e.g. headless Linux without xdg-open).
-// Caller must pre-validate `url`; we forward it to a shell-safe quoter and
-// the intended caller (`cmd_server`) only hands in `http://127.0.0.1:PORT/`.
+// `url` is passed as a separate argument, so no POSIX shell parses it; on Windows
+// `cmd` still does, hence the caller (`cmd_server`) must only hand in
+// `http://127.0.0.1:PORT/`.
 fn open_url(url string) {
 	$if macos {
-		os.execute('open ${os.quoted_path(url)}')
+		os.exec(['open', url])
 	} $else $if linux {
-		os.execute('xdg-open ${os.quoted_path(url)}')
+		os.exec(['xdg-open', url])
 	} $else $if windows {
-		os.execute('cmd /c start ${url}')
+		os.exec(['cmd', '/c', 'start', url])
 	} $else {
 		// no opener known for this OS
 	}
@@ -1862,13 +1863,13 @@ fn (h FileHandler) handle(req http.Request) http.Response {
 		if h.live == unsafe { nil } {
 			return http.new_response(
 				status: .not_found
-				body: '404 not found'
+				body:   '404 not found'
 				header: text_header()
 			)
 		}
 		return http.new_response(
 			status: .ok
-			body: h.live.current().str()
+			body:   h.live.current().str()
 			header: no_store_header()
 		)
 	}
@@ -1877,7 +1878,7 @@ fn (h FileHandler) handle(req http.Request) http.Response {
 	if clean.contains('..') {
 		return http.new_response(
 			status: .forbidden
-			body: 'forbidden'
+			body:   'forbidden'
 			header: text_header()
 		)
 	}
@@ -1888,14 +1889,14 @@ fn (h FileHandler) handle(req http.Request) http.Response {
 	if !os.exists(full) {
 		return http.new_response(
 			status: .not_found
-			body: '404 not found'
+			body:   '404 not found'
 			header: text_header()
 		)
 	}
 	body := os.read_file(full) or {
 		return http.new_response(
 			status: .internal_server_error
-			body: 'read error'
+			body:   'read error'
 			header: text_header()
 		)
 	}
@@ -1906,13 +1907,13 @@ fn (h FileHandler) handle(req http.Request) http.Response {
 		header.add(.cache_control, 'no-store')
 		return http.new_response(
 			status: .ok
-			body: inject_livereload(body)
+			body:   inject_livereload(body)
 			header: header
 		)
 	}
 	return http.new_response(
 		status: .ok
-		body: body
+		body:   body
 		header: header_for(full)
 	)
 }

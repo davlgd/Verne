@@ -106,14 +106,14 @@ pub:
 
 pub struct FieldAccess {
 pub:
-	base  Expr
+	base  &Expr
 	field string
 }
 
 pub struct IndexAccess {
 pub:
-	base Expr
-	idx  Expr
+	base &Expr
+	idx  &Expr
 }
 
 pub struct FuncCall {
@@ -124,7 +124,7 @@ pub:
 
 pub struct FilterCall {
 pub:
-	base Expr
+	base &Expr
 	name string
 	args []Expr
 }
@@ -132,38 +132,45 @@ pub:
 pub struct Compare {
 pub:
 	op    string
-	left  Expr
-	right Expr
+	left  &Expr
+	right &Expr
 }
 
 pub struct LogicAnd {
 pub:
-	left  Expr
-	right Expr
+	left  &Expr
+	right &Expr
 }
 
 pub struct LogicOr {
 pub:
-	left  Expr
-	right Expr
+	left  &Expr
+	right &Expr
 }
 
 pub struct LogicNot {
 pub:
-	inner Expr
+	inner &Expr
 }
 
 pub struct IsTest {
 pub:
-	value  Expr
+	value  &Expr
 	test   string
 	negate bool
 }
 
 pub struct InTest {
 pub:
-	value Expr
-	list  Expr
+	value &Expr
+	list  &Expr
+}
+
+// boxed_expr moves an expression to the heap: V rejects sum types that contain
+// themselves by value, so nested operands are held by reference.
+fn boxed_expr(e Expr) &Expr {
+	boxed := e
+	return &boxed
 }
 
 struct Parser {
@@ -241,7 +248,7 @@ fn (mut p Parser) parse_body(terminators []string) !([]Node, string) {
 				nodes << Node(OutputNode{
 					expr: expr
 					line: t.line
-					col: t.col
+					col:  t.col
 				})
 			}
 			.stmt_open {
@@ -330,7 +337,7 @@ fn (mut p Parser) parse_if() !Node {
 	}
 	p.expect(.stmt_close)!
 	return Node(IfNode{
-		branches: branches
+		branches:  branches
 		else_body: else_body
 	})
 }
@@ -359,8 +366,8 @@ fn (mut p Parser) parse_for() !Node {
 	return Node(ForNode{
 		key_var: key_var
 		val_var: val_var
-		source: src
-		body: body
+		source:  src
+		body:    body
 	})
 }
 
@@ -375,9 +382,9 @@ fn (mut p Parser) parse_with() !Node {
 	}
 	p.expect(.stmt_close)!
 	return Node(WithNode{
-		name: name.value
+		name:   name.value
 		source: src
-		body: body
+		body:   body
 	})
 }
 
@@ -397,7 +404,7 @@ fn (mut p Parser) parse_shortcode() !Node {
 		p.expect(.op_assign)!
 		val := p.parse_expression()!
 		args << ShortcodeArg{
-			name: key.value
+			name:  key.value
 			value: val
 		}
 	}
@@ -431,7 +438,7 @@ fn (mut p Parser) parse_shortcode() !Node {
 		args: args
 		body: body
 		line: name.line
-		col: name.col
+		col:  name.col
 	})
 }
 
@@ -447,8 +454,8 @@ fn (mut p Parser) parse_or() !Expr {
 		p.bump()
 		right := p.parse_and()!
 		left = Expr(LogicOr{
-			left: left
-			right: right
+			left:  boxed_expr(left)
+			right: boxed_expr(right)
 		})
 	}
 	return left
@@ -460,8 +467,8 @@ fn (mut p Parser) parse_and() !Expr {
 		p.bump()
 		right := p.parse_not()!
 		left = Expr(LogicAnd{
-			left: left
-			right: right
+			left:  boxed_expr(left)
+			right: boxed_expr(right)
 		})
 	}
 	return left
@@ -472,7 +479,7 @@ fn (mut p Parser) parse_not() !Expr {
 		p.bump()
 		inner := p.parse_not()!
 		return Expr(LogicNot{
-			inner: inner
+			inner: boxed_expr(inner)
 		})
 	}
 	return p.parse_compare()
@@ -491,8 +498,8 @@ fn (mut p Parser) parse_compare() !Expr {
 		}
 		test := p.expect(.ident)!
 		return Expr(IsTest{
-			value: left
-			test: test.value
+			value:  boxed_expr(left)
+			test:   test.value
 			negate: negate
 		})
 	}
@@ -501,8 +508,8 @@ fn (mut p Parser) parse_compare() !Expr {
 		p.bump()
 		right := p.parse_filter()!
 		return Expr(InTest{
-			value: left
-			list: right
+			value: boxed_expr(left)
+			list:  boxed_expr(right)
 		})
 	}
 	// Comparison operators.
@@ -520,9 +527,9 @@ fn (mut p Parser) parse_compare() !Expr {
 		p.bump()
 		right := p.parse_filter()!
 		return Expr(Compare{
-			op: op
-			left: left
-			right: right
+			op:    op
+			left:  boxed_expr(left)
+			right: boxed_expr(right)
 		})
 	}
 	return left
@@ -546,7 +553,7 @@ fn (mut p Parser) parse_filter() !Expr {
 			p.expect(.rparen)!
 		}
 		left = Expr(FilterCall{
-			base: left
+			base: boxed_expr(left)
 			name: name.value
 			args: args
 		})
@@ -562,7 +569,7 @@ fn (mut p Parser) parse_postfix() !Expr {
 			p.bump()
 			f := p.expect(.ident)!
 			left = Expr(FieldAccess{
-				base: left
+				base:  boxed_expr(left)
 				field: f.value
 			})
 			continue
@@ -572,8 +579,8 @@ fn (mut p Parser) parse_postfix() !Expr {
 			idx := p.parse_expression()!
 			p.expect(.rbracket)!
 			left = Expr(IndexAccess{
-				base: left
-				idx: idx
+				base: boxed_expr(left)
+				idx:  boxed_expr(idx)
 			})
 			continue
 		}
@@ -642,7 +649,7 @@ fn (mut p Parser) parse_primary() !Expr {
 			return Expr(VarRef{
 				name: t.value
 				line: t.line
-				col: t.col
+				col:  t.col
 			})
 		}
 		else {

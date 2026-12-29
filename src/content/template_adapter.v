@@ -111,7 +111,7 @@ pub fn (s &Site) as_template_object() template.Object {
 		}
 	}
 	return template.Object{
-		name: 'site'
+		name:   'site'
 		getter: getter
 	}
 }
@@ -271,7 +271,7 @@ pub fn (p &Page) as_template_object() template.Object {
 		}
 	}
 	return template.Object{
-		name: 'page'
+		name:   'page'
 		getter: getter
 	}
 }
@@ -292,7 +292,7 @@ fn file_to_template_object(p &Page) template.Object {
 		}
 	}
 	return template.Object{
-		name: 'file'
+		name:   'file'
 		getter: getter
 	}
 }
@@ -344,7 +344,7 @@ fn stats_to_object(s PostsStats) template.Object {
 		}
 	}
 	return template.Object{
-		name: 'stats'
+		name:   'stats'
 		getter: getter
 	}
 }
@@ -426,9 +426,9 @@ fn heatmap_to_year_rows(cells []HeatmapCell) []template.Value {
 				key := '${y:04d}-${m:02d}'
 				c := by_key[key] or {
 					HeatmapCell{
-						year: y
-						month: m
-						count: 0
+						year:      y
+						month:     m
+						count:     0
 						intensity: 0.0
 					}
 				}

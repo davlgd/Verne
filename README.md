@@ -105,13 +105,12 @@ V wins when both exist. Full reference: [www.verne-ssg.org/reference/shortcodes/
 Verne/
 ├── src/
 │   ├── main.v              # CLI entrypoint
-│   └── modules/
-│       ├── template/       # mini-Tera engine (lex / parse / eval / filters)
-│       ├── render/         # asset bundling + page render + sitemap/RSS
-│       ├── content/        # YAML frontmatter + Markdown + page graph
-│       ├── mdrender/       # CommonMark renderer + chroma highlighter
-│       ├── assets/         # SHA-256 fingerprint + SRI integrity bundler
-│       └── …               # config, frontmatter, remote, yaml, meta
+│   ├── template/           # mini-Tera engine (lex / parse / eval / filters)
+│   ├── render/             # asset bundling + page render + sitemap/RSS
+│   ├── content/            # YAML frontmatter + Markdown + page graph
+│   ├── mdrender/           # CommonMark renderer + chroma highlighter
+│   ├── assets/             # SHA-256 fingerprint + SRI integrity bundler
+│   └── …                   # config, frontmatter, remote, yaml, meta
 ├── docs/                   # the www.verne-ssg.org documentation site (Verne content + theme)
 └── examples/
     ├── _shared/            # shared front-end utilities (kbar, theme toggle, scroll-spy)
