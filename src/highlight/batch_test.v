@@ -149,6 +149,34 @@ fn test_jobs_run_at_the_same_time() {
 	assert results.map(it.len) == [1, 1]
 }
 
+fn test_no_more_processes_than_the_limit() {
+	$if windows {
+		return
+	}
+	// Each process tells how many run with it.
+	restore := use_stub('dir=$(dirname "$0"); : > "$dir/run-$$"; sleep 0.1\nn=$(ls "$dir" | grep -c run-); rm "$dir/run-$$"\nprintf \'<pre class="chroma">%s</pre>\' "$n"')!
+	previous := os.getenv('VJOBS')
+	os.setenv('VJOBS', '30', true)
+	defer {
+		restore()
+		if previous == '' {
+			os.unsetenv('VJOBS')
+		} else {
+			os.setenv('VJOBS', previous, true)
+		}
+	}
+	mut batch := Batch{}
+	mut jobs := []Job{}
+	for i in 0 .. 30 {
+		batch.add('a', 'x')
+		jobs << Job{'x', [i]}
+	}
+	for parts in batch.run_jobs(jobs, Options{}, test_work_dir) {
+		count := parts[0].find_between('">', '<').int()
+		assert count >= 1 && count <= max_processes
+	}
+}
+
 fn test_batch_retries_one_by_one_when_a_grouped_run_fails() {
 	$if windows {
 		return

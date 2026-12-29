@@ -461,3 +461,9 @@ fn test_build_site_applies_date_and_tag_rules() {
 		assert false, 'accepted ${front}'
 	}
 }
+
+fn test_now_has_no_other_field() {
+	assert now_object().name == 'now'
+	assert now_object().get('year') != none
+	assert now_object().get('yaer') == none
+}

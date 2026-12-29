@@ -26,7 +26,7 @@ The eleven filters that operate on strings.
 ## Defaults and HTML stripping
 
 ```jinja
-{{ page.subtitle | default("(no subtitle)") }}
+{{ page.params.subtitle | default("(none)") }}  {# your own key, if set  #}
 {{ "<p>Hi <b>there</b></p>" | plainify }}       {# Hi there               #}
 ```
 
