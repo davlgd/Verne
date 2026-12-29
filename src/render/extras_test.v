@@ -181,7 +181,7 @@ fn test_build_site_applies_date_and_tag_rules() {
 
 	for front, want in {
 		'':                                     'needs a date'
-		'date: 2026-01-02\ntags:\n  - 1.10\n':  'tag'
+		'date: 2026-01-02\ntags:\n  - 1.10\n':  'a tag without quotes'
 		'tags:\n- go\ndate: 02/01/2026\n':      'not a valid date'
 		'date: 2026-01-02\ntags:\n  - null\n':  'a tag is empty'
 		'date: 2026-01-02\ntags:\n  - #foo\n':  'a tag is empty'

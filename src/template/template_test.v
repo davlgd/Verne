@@ -327,6 +327,8 @@ fn test_slugify_table() {
 		'Straße, œuf, Łódź':                                                              'strasse-oeuf-lodz'
 		'Tiếng Việt':                                                                     'tieng-viet'
 		'日本':                                                                           '日本'
+		'東京、大阪。':                                                                   '東京大阪'
+		'❤\ufe0f Love':                                                                   'love'
 		'Привет, Мир':                                                                    'привет-мир'
 		'l’œuvre — « deux »':                                                             'loeuvre-deux'
 		'Nǐ hǎo':                                                                         'ni-hao'

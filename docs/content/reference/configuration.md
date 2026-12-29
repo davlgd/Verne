@@ -23,16 +23,26 @@ each documented key has a fixed type and meaning.
 - **`enableEmoji`** — *bool, default `false`.* Convert emoji shortcodes
   (`:rocket:`) in Markdown into Unicode glyphs.
 - **`frontmatter`** — *map, default `{}`.* Aliases for frontmatter keys.
-  Today only `date` is honoured: `date: ["pubDatetime", "publishDate"]`
-  lets a site store the publish date under one of the listed keys instead
-  of the default `date`.
+  Today only `date` is honoured. It lets a site store the publish date
+  under one of the listed keys instead of the default `date`. Write one key
+  per line, a list between brackets is ignored:
+  ```yaml
+  frontmatter:
+    date:
+      - pubDatetime
+      - publishDate
+  ```
 - **`edit_url`** — *string, default empty.* URL template with a `{path}`
   placeholder, substituted per page with its source path under
   `content/`. Powers the "Edit this page" link.
 - **`permalinks`** — *map, default `{}`.* Per-section URL templates.
-- **`taxonomies`** — *map, default `{}`.* Singular → plural map (e.g.
-  `{tag: tags}`). When `tags` is among the plural values, auto-creates
-  `/tags/<slug>/` index pages and per-term RSS feeds.
+- **`taxonomies`** — *map, default `{}`.* Singular → plural map. When `tags`
+  is among the plural values, auto-creates `/tags/<slug>/` index pages and
+  per-term RSS feeds:
+  ```yaml
+  taxonomies:
+    tag: tags
+  ```
 - **`summary`** — *list, default empty.* Explicit table of contents that
   drives the sidebar and the in-section `prev/next` chain.
 - **`params`** — *map, default `{}`.* Free-form values exposed as
