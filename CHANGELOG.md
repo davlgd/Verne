@@ -57,7 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Headings inside an HTML block, which the page shows as they are, are no
   longer listed.
 - The summary of a page in the feeds no longer stops inside a list, a quote
-  or an HTML container, and links to addresses with non-ASCII characters are encoded.
+  or an HTML container.
+- Page addresses with non-ASCII characters are now percent-encoded in the
+  sitemap, in `robots.txt` and in the links of the feeds. The `<guid>` of
+  feed entries is not encoded, as before.
 - An indented code fence no longer keeps its own indentation in the code.
 - Quotes and HTML blocks can be indented by one to three spaces, as in
   CommonMark. Markdown inside such an HTML block is no longer rendered.
