@@ -144,9 +144,10 @@ pub:
 }
 ```
 
-- `args[name]` returns a `Value` (sum type: string, i64, bool, list, map,
-  Object, Date, SafeString). Use `template.to_string(v)` for a string
-  view, or pattern-match on the sum type for typed access.
+- `args[name]` returns a `Value` (sum type: string, i64, Decimal, bool, list,
+  map, Object, Date, SafeString). A `Decimal` holds the text of the number,
+  as written. Use `template.to_string(v)` for a string view, or pattern-match
+  on the sum type for typed access.
 - Return a `string` of HTML; the engine writes it verbatim (not
   re-escaped).
 - Return `error(...)` to fail the build with a clear message — the

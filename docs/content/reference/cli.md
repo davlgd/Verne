@@ -43,7 +43,7 @@ Interactive on a TTY, scriptable with `--yes`.
 
 ## `verne build`
 
-Renders every page under `content/` into `<DIR>/public/`, together with the
+Renders the pages under `content/` into `<DIR>/public/`, together with the
 fingerprinted CSS/JS bundles, the `static/` files, `404.html`, the sitemap,
 the RSS feed and the `llms.txt` outputs. Wipes the output directory first,
 so a renamed page leaves nothing stale behind. Needs `chroma` on `PATH`.

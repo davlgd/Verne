@@ -47,6 +47,16 @@ pub fn (mut b Batch) add(code string, lang string) string {
 	return '${mark_open}${b.blocks.len - 1}${mark_close}'
 }
 
+// len returns the number of queued blocks.
+pub fn (b &Batch) len() int {
+	return b.blocks.len
+}
+
+// cut forgets the blocks queued after the first `len` ones.
+pub fn (mut b Batch) cut(len int) {
+	b.blocks.trim(len)
+}
+
 // Job is what one chroma process highlights: blocks of the same language.
 struct Job {
 	lang string

@@ -111,7 +111,7 @@ fn test_build_args_repeat_the_server_command_line() {
 	]
 }
 
-fn test_drafts_flag_reaches_the_build() {
+fn test_options_reach_the_build() {
 	highlight.ensure_available() or {
 		eprintln('skipped: ${err}')
 		return
@@ -136,15 +136,96 @@ fn test_drafts_flag_reaches_the_build() {
 	page := os.join_path(root, 'public', 'wip', 'index.html')
 	cmd_build([root])!
 	assert !os.exists(page)
+	assert build_once(resolve_server_cfg(ServerOptions{ dir: root })!)!.ends_with('/\nLeft out 1 marked `draft: true` (--drafts includes them)')
 	for flag in ['-D', '--drafts'] {
+		opts := parse_server_args([root, flag])!
+		assert opts == ServerOptions{
+			dir:    root
+			drafts: true
+		}
+		assert build_once(resolve_server_cfg(opts)!)!.ends_with('/')
+		assert os.exists(page), flag
+		os.rm(page)!
 		cmd_build([root, flag])!
 		assert os.exists(page), flag
 		os.rm(page)!
 	}
 	assert resolve_server_cfg(ServerOptions{ dir: root, drafts: true })!.include_drafts
 	assert !resolve_server_cfg(ServerOptions{ dir: root })!.include_drafts
+	for url in ['https://a.b', 'https://a.b/'] {
+		assert resolve_server_cfg(ServerOptions{ dir: root, base_url: url })!.base_url == 'https://a.b/'
+		cmd_build([root, '-u', url])!
+		assert os.read_file(os.join_path(root, 'public', 'robots.txt'))!.contains('https://a.b/sitemap.xml')
+	}
 	assert left_out_note(0, 0) == none
 	assert left_out_note(0, 3)? == 'Left out 3 dated in the future (--drafts includes them)'
+}
+
+fn test_parse_server_args() {
+	for line, want in {
+		'':               ServerOptions{}
+		'site':           ServerOptions{ dir: 'site' }
+		'-r site':        ServerOptions{ dir: 'site' }
+		'--root site':    ServerOptions{ dir: 'site' }
+		'-c a.yaml':      ServerOptions{ config_file: 'a.yaml' }
+		'--config a':     ServerOptions{ config_file: 'a' }
+		'-u http://x/':   ServerOptions{ base_url: 'http://x/' }
+		'--base-url x':   ServerOptions{ base_url: 'x' }
+		'-o out':         ServerOptions{ output_dir: 'out' }
+		'--output-dir x': ServerOptions{ output_dir: 'x' }
+		'-p 80':          ServerOptions{ port: 80 }
+		'--port 81':      ServerOptions{ port: 81 }
+		'--open':         ServerOptions{ open_browser: true }
+		'--no-watch':     ServerOptions{ no_watch: true }
+		'-D':             ServerOptions{ drafts: true }
+		'--drafts site':  ServerOptions{ dir: 'site', drafts: true }
+	} {
+		assert parse_server_args(line.fields())! == want, line
+	}
+	for line, want in {
+		'-c':          'server: -c requires a value'
+		'-r':          'server: -r requires a value'
+		'-u':          'server: -u requires a value'
+		'-o':          'server: -o requires a value'
+		'--port':      'server: --port requires a value'
+		'-p 0':        'server: -p expects a port number 1..65535, got `0`'
+		'--nope':      'server: unknown flag `--nope`'
+		'a b':         'server: unexpected argument `b`'
+		'a -r b':      'server: -r conflicts with positional DIR'
+		'-c a.yaml b': 'server: -c/--config and DIR/-r are mutually exclusive'
+	} {
+		if got := parse_server_args(line.fields()) {
+			assert false, '${line} gives ${got}'
+		} else {
+			assert err.msg().starts_with(want), err.msg()
+		}
+	}
+}
+
+@[heap]
+struct Heard {
+mut:
+	lines []string
+}
+
+fn test_the_warnings_of_the_config_come_before_the_build() {
+	root := os.join_path(os.temp_dir(), 'verne-warnings-${os.getpid()}')
+	os.mkdir_all(os.join_path(root, 'content', 'posts'))!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.write_file(os.join_path(root, 'verne.yaml'), 'baseURL: https://a.b/c/\nfrontmater: {date: [pubDatetime]}\npermalinks: {posts: /:year/:slug/}\n')!
+	os.write_file(os.join_path(root, 'content', 'posts', 'a.md'), '---\npubDatetime: 2026-01-01\n---\n')!
+	mut heard := &Heard{}
+	warn := fn [mut heard] (warning string) {
+		heard.lines << warning
+	}
+	mut failure := ''
+	load_site(load_cfg(root, '')!, warn) or { failure = err.msg() }
+	assert failure.contains('needs a date'), failure
+	assert heard.lines.len == 2, heard.lines.str()
+	assert heard.lines[0].contains('did you mean `frontmatter`?')
+	assert heard.lines[1].contains('has a path')
 }
 
 // fake_verne writes a stand-in for the verne binary: `rebuild` calls it as

@@ -4,15 +4,19 @@ description: "Every key that `verne.yaml` understands."
 ---
 
 Verne loads `verne.yaml` (or `verne.yml`) from the project root. The
-schema is small and validated at load time — unknown keys are tolerated,
-each documented key has a fixed type and meaning.
+schema is small and validated at load time. Each documented key has a fixed
+type and meaning; an unknown key is ignored, with a warning.
 
 ## Top-level keys
 
 - **`title`** — *string.* Site title. Drives `<title>`, the header brand,
   and the RSS `<title>`.
-- **`baseURL`** — *string.* Canonical site URL with scheme and trailing
-  slash. Validated at load time; must be `http://` or `https://`.
+- **`baseURL`** — *string.* Canonical site URL with its scheme. A missing
+  trailing slash is added, also in `site.base_url`. Validated at load time;
+  must be `http://` or `https://`, without `?` or `#`. The site
+  must be served from the root of a domain: the build warns when the URL has
+  a path, such as `https://example.org/project/`, because styles and links
+  would be broken. It also warns when the key is missing.
 - **`locale`** — *string, default `en`.* BCP 47 short or full form
   (`en`, `en-us`, `fr`). Drives the `<html lang>` and OG locale.
 - **`theme`** — *string.* Theme directory name under `themes/`.
@@ -21,11 +25,11 @@ each documented key has a fixed type and meaning.
   `<baseURL>sitemap.xml`. Set to `false` to skip the file (e.g. for a
   staging environment you want crawlers to ignore by other means).
 - **`holdFuturePages`** — *bool, default `false`.* Leave out the pages whose
-  `date` is in the future. Such a page only appears when the site is built
-  again after its date: schedule a build if you count on it. `--drafts`
-  includes these pages.
-- **`enableEmoji`** — *bool, default `false`.* Convert emoji shortcodes
-  (`:rocket:`) in Markdown into Unicode glyphs.
+  `date` is in the future. A day alone, such as `2026-04-12`, starts at
+  midnight UTC: write `2026-04-12T09:00:00+02:00` to choose the hour. Such a
+  page only appears when the site is built again after its date: schedule a
+  build if you count on it. Until then, a `summary:` entry that points to it
+  is a dead link. `--drafts` includes these pages.
 - **`frontmatter`** — *map, default `{}`.* Aliases for frontmatter keys.
   Today only `date` is honoured. It lets a site store the publish date
   under one of the listed keys instead of the default `date`:
@@ -41,7 +45,7 @@ each documented key has a fixed type and meaning.
 - **`permalinks`** — *map, default `{}`.* Per-section URL templates.
 - **`taxonomies`** — *map, default `{}`.* Singular → plural map. When `tags`
   is among the plural values, auto-creates `/tags/<slug>/` index pages and
-  per-term RSS feeds:
+  per-term RSS feeds. Any other taxonomy is ignored, with a warning:
   ```yaml
   taxonomies:
     tag: tags

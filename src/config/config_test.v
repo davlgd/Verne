@@ -301,6 +301,23 @@ fn test_addresses_turned_off() {
 	}
 }
 
+fn test_a_list_or_a_text_is_not_a_map() {
+	path := write_config('maps', 'title: t\n')!
+	defer {
+		os.rmdir_all(os.dir(path)) or {}
+	}
+	for text in ['frontmatter: [date]', 'llms: false', 'params: [a]', 'permalinks: /:slug/',
+		'taxonomies: [tags]'] {
+		os.write_file(path, text)!
+		load_file(path) or {
+			key := text.all_before(':')
+			assert err.msg().contains('`${key}` must be a map, such as'), err.msg()
+			continue
+		}
+		assert false, 'accepted ${text}'
+	}
+}
+
 fn test_date_aliases_must_be_a_list() {
 	path := write_config('aliases', 'frontmatter: {date: }\n')!
 	defer {
@@ -396,7 +413,7 @@ fn test_hold_future_pages_must_be_a_boolean() {
 		if cfg := load_file(path) {
 			got = cfg.hold_future.str()
 		} else {
-			assert err.msg().contains('`holdFuturePages` must be true or false'), err.msg()
+			assert err.msg() == 'config: `holdFuturePages` must be true or false (${path})'
 		}
 		os.rmdir_all(os.dir(path))!
 		assert got == want, value
@@ -406,4 +423,54 @@ fn test_hold_future_pages_must_be_a_boolean() {
 		os.rmdir_all(os.dir(path)) or {}
 	}
 	assert !load_file(path)!.hold_future
+}
+
+fn test_warnings_about_keys_without_effect() {
+	for text, want in {
+		'title: t\nbaseURL: https://a.b/\nlocale: en\ntheme: t\nenableRobotsTXT: true\nholdFuturePages: true\nllms: {}\nfrontmatter: {}\npermalinks: {}\ntaxonomies: {tag: tags}\nmarkup: {}\noutputs: {}\nparams: {anything: 1}\nsecurity: {}\nsummary: []\nedit_url: "https://a.b/{path}"': ''
+		'baseUrl: https://a.b/':                                                                                                                                                                                                                                                              'unknown key `baseUrl`, did you mean `baseURL`?'
+		'base_url: https://a.b/':                                                                                                                                                                                                                                                             'unknown key `base_url`, did you mean `baseURL`?'
+		'enableRobots: false':                                                                                                                                                                                                                                                                'unknown key `enableRobots`, did you mean `enableRobotsTXT`?'
+		'parts: 1':                                                                                                                                                                                                                                                                           'unknown key `parts`, ignored (values for the theme go under `params:`)'
+		'output: dist':                                                                                                                                                                                                                                                                       'unknown key `output`, ignored (values for the theme go under `params:`)'
+		'taxonomies: {tag: false}':                                                                                                                                                                                                                                                           ''
+		'llms: {enable: false}':                                                                                                                                                                                                                                                              'unknown key `llms.enable`, only `llms.enabled` is used'
+		'frontmatter: {dates: [x]}':                                                                                                                                                                                                                                                          'unknown key `frontmatter.dates`, only `frontmatter.date` is used'
+		'taxonomies:':                                                                                                                                                                                                                                                                        ''
+		'permalink: {posts: /:slug/}':                                                                                                                                                                                                                                                        'unknown key `permalink`, did you mean `permalinks`?'
+		'menu: 1':                                                                                                                                                                                                                                                                            'unknown key `menu`, ignored (values for the theme go under `params:`)'
+		'enableEmoji: true':                                                                                                                                                                                                                                                                  'unknown key `enableEmoji`, ignored (values for the theme go under `params:`)'
+		'taxonomies: {tag: tags, category: categories}':                                                                                                                                                                                                                                      'the taxonomy `category: categories` is ignored, only `tag: tags` is supported'
+	} {
+		path := write_config('warnings', text)!
+		cfg := load_file(path)!
+		os.rmdir_all(os.dir(path))!
+		assert cfg.warnings == if want == '' { []string{} } else { ['verne.yaml: ${want}'] }, text
+	}
+}
+
+fn test_base_url_has_a_trailing_slash_and_no_path() {
+	for url, want in {
+		'':                          'is not set'
+		'https://a.b':               ''
+		'https://a.b/':              ''
+		'https://a.b//':             ''
+		'HTTP://localhost:1313':     ''
+		'https://a.b/project':       'has a path (`/project/`)'
+		'https://a.b/project/docs/': 'has a path (`/project/docs/`)'
+	} {
+		path := write_config('base-url', 'title: t\nbaseURL: "${url}"\n')!
+		cfg := load_file(path)!
+		os.rmdir_all(os.dir(path))!
+		assert cfg.base_url == if url == '' { '' } else { url.trim_right('/') + '/' }
+		got := cfg.base_url_warning() or { '' }
+		assert if want == '' { got == '' } else { got.contains(want) }, '${url}: ${got}'
+	}
+	for url in ['https://a.b?x=1', 'https://a.b/#top'] {
+		clean_base_url(url) or {
+			assert err.msg().contains('invalid character'), err.msg()
+			continue
+		}
+		assert false, 'accepted ${url}'
+	}
 }

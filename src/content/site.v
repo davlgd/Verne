@@ -29,9 +29,10 @@ pub mut:
 	footer_socials        []SocialLink  // ordered, only the ones configured
 	projects              []Project     // GitHub repos fetched at build time
 	projects_error        string        // empty on success
-	warnings              []string      // for the author, printed by the CLI
+	warnings              []string      // for the author, printed by the CLI after those of the config
 	drafts                int           // pages left out because of `draft: true`
 	scheduled             int           // pages left out until their date
+	started               time.Time     // the same for all pages, so that two of the same date go together
 	recent_posts          []&Page       // newest-first, capped at recent_posts_limit
 	has_more_posts        bool          // true when total posts > recent_posts_limit
 }
@@ -77,7 +78,8 @@ pub:
 // fully linked page graph.
 pub fn build_site(cfg config.Config) !&Site {
 	mut site := &Site{
-		cfg: cfg
+		cfg:     cfg
+		started: time.now()
 	}
 	root := cfg.root
 	content_dir := os.join_path(root, 'content')
@@ -434,11 +436,14 @@ fn (mut s Site) walk(dir string, section string, mut batch highlight.Batch) ! {
 			continue
 		}
 		date_keys := s.cfg.frontmatter_map['date']
+		queued := batch.len()
 		page := load_page(s.cfg.root, full, section, date_keys, s.cfg.base_url, batch) or {
 			return error('site: ${err}')
 		}
 		if s.is_published(page) {
 			s.pages << page
+		} else {
+			batch.cut(queued)
 		}
 	}
 }
@@ -452,7 +457,7 @@ fn (mut s Site) is_published(p &Page) bool {
 		s.drafts++
 		return false
 	}
-	if s.cfg.hold_future && p.date.unix() > time.now().unix() && p.has_date() {
+	if s.cfg.hold_future && p.date.unix() > s.started.unix() && p.has_date() {
 		s.scheduled++
 		return false
 	}

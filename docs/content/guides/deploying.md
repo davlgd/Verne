@@ -22,6 +22,11 @@ payloads, canonical `<link>` tags, and Open Graph URLs. A wrong value
 here means search engines index the wrong host. Verne validates the
 format at build time and refuses non-`http(s)://` schemes.
 
+The site must be served from the root of a domain or a subdomain. Under a
+path, such as the `https://<user>.github.io/<project>/` address of GitHub
+Pages, it loads without its styles and with broken links: Verne warns about
+it. Use a custom domain there.
+
 ## Clever Cloud (static application)
 
 Create a [static](https://www.clever.cloud/developers/doc/applications/static/)
