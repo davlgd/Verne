@@ -306,22 +306,43 @@ fn test_build_site_applies_date_and_tag_rules() {
 		'empty':  'date: 2026-01-02\ntags: []\n'
 		'spaced': 'date: 2026-01-02\ntags: [ ]\n'
 		'b':      'date: 2026-01-03\ntags:\n  - blog\n'
+		'inline': 'date: 2026-01-02\ntags: [1.10, on, 2026]\ndescription: no\n'
+		'hidden': 'date: 2026-01-02\nllms: false\n'
+		'secret': 'date: 2026-01-02\nllms: no\n'
 	})
 	site := content.build_site(cfg)!
+	assert site.pages.filter(it.llms_excluded).len == 2
 	b := site.pages.filter(it.title == 'b')[0]
+	inline := site.pages.filter(it.title == 'inline')[0]
+	assert inline.tags == ['1.10', 'on', '2026']
+	assert inline.description == 'no'
 	assert b.rel_permalink == '/2026/b/'
 	assert b.tags == ['Blog']
 	assert b.params['tags'] or { yaml.Value('') } == yaml.Value([yaml.Value('blog')])
 	assert site.pages.any(it.rel_permalink == '/posts/')
 
+	titled := os.join_path(root, 'content/titled.md')
+	os.write_file(titled, '---\ntitle: Yes\n---\n')!
+	assert content.build_site(cfg)!.pages.any(it.title == 'Yes')
+	os.write_file(titled, '---\ntitle: [WIP]\n---\n')!
+	if _ := content.build_site(cfg) {
+		assert false, 'accepted a list as a title'
+	} else {
+		assert err.msg().contains('`title` is a list'), err.msg()
+	}
+
 	for front, want in {
-		'':                                     'needs a date'
-		'date: 2026-01-02\ntags:\n  - 1.10\n':  'a tag without quotes'
-		'tags:\n- go\ndate: 02/01/2026\n':      'not a valid date'
-		'date: 2026-01-02\ntags:\n  - null\n':  'a tag is empty'
-		'date: 2026-01-02\ntags:\n  - #foo\n':  'a tag is empty'
-		'date: 2026-01-02\ntags: [go, rust]\n': '`tags` must be a list'
-		'date: 2026-01-02\ntags: go\n':         '`tags` must be a list'
+		'':                                       'needs a date'
+		'tags:\n- go\ndate: 02/01/2026\n':        'not a valid date'
+		'date: 2026-01-02\ntags:\n  - null\n':    'a tag is empty'
+		'date: 2026-01-02\ntags:\n  - #foo\n':    'a tag is empty'
+		'date: 2026-01-02\ntags: [go, [rust]]\n': 'not a list or a map'
+		'date: 2026-01-02\ntags: [go\n':          'at line 4'
+		'date: 2026-01-02\ndescription: [WIP]\n': '`description` is a list'
+		'date: 2026-01-02\nlayout: {a: b}\n':     '`layout` is a list'
+		'date: 2026-01-02\nogImage: [a.png]\n':   '`ogImage` is a list'
+		'date: 2026-01-02\nogImage: yes\n':       '`ogImage` is `yes`, a boolean'
+		'date: 2026-01-02\ntags: go\n':           '`tags` must be a list'
 	} {
 		write_site(root, {
 			'bad': front

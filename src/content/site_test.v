@@ -321,8 +321,8 @@ fn test_first_date_accepts_dates_and_timestamps() {
 fn test_first_date_refuses_what_it_cannot_read() {
 	for value in [yaml.Value('02/01/2026'), yaml.Value('2026-13-45'), yaml.Value('2026-02-30'),
 		yaml.Value('2026-02-30T10:00:00Z'), yaml.Value('2026-04-12T25:00:00Z'),
-		yaml.Value('2026-04-12 10:00'), yaml.Value('soon'), yaml.Value(i64(2026)), yaml.Value(true),
-		yaml.Value([yaml.Value('2026-04-12')])] {
+		yaml.Value('2026-04-12 10:00'), yaml.Value('soon'), yaml.Value(i64(2026)),
+		yaml.Value(yaml.Boolean{ value: true, text: 'true' }), yaml.Value([yaml.Value('2026-04-12')])] {
 		first_date({
 			'date': value
 		}, ['date']) or {
@@ -431,13 +431,56 @@ fn test_tags_with_another_accent_encoding_get_a_clear_error() {
 	}
 }
 
-fn test_tag_text() {
-	assert tag_text(yaml.Value(' Go '))! == 'Go'
-	assert tag_text(yaml.Value(i64(2026)))! == '2026'
-	for value in [yaml.Value(1.1), yaml.Value(true), yaml.Value([yaml.Value('a')])] {
-		tag_text(value) or { continue }
-		assert false, 'accepted ${value}'
+fn test_scalar_text() {
+	doc := yaml.parse('a: " Go "\nb: 2026\nc: 1.10\nd: On\ne: null\nf: [x]\n')!
+	texts := doc.values().map(scalar_text(it) or { 'none' })
+	assert texts == ['Go', '2026', '1.10', 'On', '', 'none']
+}
+
+fn test_jsonld_texts_that_look_like_a_boolean() {
+	doc := yaml.parse('handle: On\ntagline: Yes\nauthor: {url: false}\ndefaultOgImage: no\n')!
+	site := &Site{
+		cfg: config.Config{
+			base_url: 'https://a.b/'
+			params:   doc
+		}
 	}
+	home := &Page{
+		is_home: true
+	}
+	jsonld := build_jsonld(home, site)
+	assert jsonld.contains('"name":"On"'), jsonld
+	assert jsonld.contains('"description":"Yes"'), jsonld
+	assert !jsonld.contains('false'), jsonld
+	post := build_jsonld(&Page{ section: 'posts' }, site)
+	assert !post.contains('"image"'), post
+}
+
+fn test_an_image_that_is_false_is_not_set() {
+	site := &Site{
+		cfg: config.Config{
+			base_url: 'https://a.b/'
+			params:   yaml.parse('defaultOgImage: /cover.png')!
+		}
+	}
+	for front, want in {
+		'ogImage: false':                   'https://a.b/cover.png'
+		'ogImage: false\nimages: [/a.png]': 'https://a.b/a.png'
+		'ogImage: /b.png':                  'https://a.b/b.png'
+	} {
+		jsonld := build_jsonld(&Page{ section: 'posts', params: yaml.parse(front)! }, site)
+		assert jsonld.contains('"image":"${want}"'), jsonld
+	}
+}
+
+fn test_jsonld_params_that_are_false() {
+	site := &Site{
+		cfg: config.Config{
+			params: yaml.parse('handle: h\ntagline: false\nauthor: {name: false}\n')!
+		}
+	}
+	jsonld := build_jsonld(&Page{ is_home: true }, site)
+	assert jsonld.contains('"name":"h"') && !jsonld.contains('false'), jsonld
 }
 
 fn test_jsonld_leaves_out_missing_dates() {
@@ -466,4 +509,13 @@ fn test_a_dated_permalink_needs_a_date() {
 		}
 		assert false, 'accepted ${pattern}'
 	}
+}
+
+fn test_yaml_scalars_in_templates() {
+	m := yaml_to_template_map(yaml.parse('off: no\nratio: 1.10\nname: Yes\n')!)
+	assert m['off'] or { template.Value('') } == template.Value(false)
+	assert m['name'] or { template.Value('') } == template.Value(true)
+	assert m['ratio'] or { template.Value('') } == template.Value(template.Decimal{
+		text: '1.10'
+	})
 }

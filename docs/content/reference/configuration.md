@@ -24,8 +24,7 @@ each documented key has a fixed type and meaning.
   (`:rocket:`) in Markdown into Unicode glyphs.
 - **`frontmatter`** — *map, default `{}`.* Aliases for frontmatter keys.
   Today only `date` is honoured. It lets a site store the publish date
-  under one of the listed keys instead of the default `date`. Write one key
-  per line, a list between brackets is ignored:
+  under one of the listed keys instead of the default `date`:
   ```yaml
   frontmatter:
     date:
@@ -98,9 +97,18 @@ params:
     mastodon: "https://hachyderm.io/@davlgd"
 ```
 
-The theme decides what to display. Verne itself does no automatic
-rendering of `params` — they're just typed values exposed to your
-templates.
+The theme decides what to display: most `params` are just typed values
+exposed to your templates. Verne also reads some of them as texts, for the
+JSON-LD, `llms.txt`, the projects and the footer links: `tagline`,
+`description`, `handle`, `defaultOgImage`, `githubUser`, `projectsTopic`,
+`author.name`, `author.url`, and the `rss`, `github`, `gitlab`, `bluesky`,
+`x` and `linkedin` keys of `socials`. The build stops when one of these is a
+list or a map, or when an address, a GitHub name or a topic is `true`. One
+that is `false`, `no` or `off` counts as not set: quote it (`"No"`) if it is
+a text.
+
+`yes`, `no`, `on` and `off` are booleans in templates, like `true` and
+`false`: quote them (`"Yes"`) to print them as written.
 
 ## `edit_url`
 

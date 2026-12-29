@@ -2,6 +2,7 @@
 // no `filter`, `sort`, `group_by` (those compute — pre-compute in V instead).
 module template
 
+import strconv
 import strings
 import time
 
@@ -142,12 +143,24 @@ fn fn_format_date(v Value, args []Value) !Value {
 }
 
 fn fn_format_number(v Value, _ []Value) !Value {
-	n := must_int(v)!
-	mut s := n.str()
-	if s.starts_with('-') {
-		return Value('-' + thousand_sep(s[1..]))
+	s := match v {
+		i64 {
+			v.str()
+		}
+		Decimal {
+			if v.text.contains_any('eE') {
+				strconv.f64_to_str_l(v.text.f64()).trim_string_right('.0')
+			} else {
+				v.text
+			}
+		}
+		else {
+			must_int(v)!.str()
+		}
 	}
-	return Value(thousand_sep(s))
+	sign := if s[0] in [`-`, `+`] { s[..1] } else { '' }
+	digits := s[sign.len..].all_before('.')
+	return Value(sign + thousand_sep(digits) + s[sign.len + digits.len..])
 }
 
 fn thousand_sep(s string) string {
@@ -227,8 +240,9 @@ fn printf_format(fmt string, args []Value) string {
 			}
 			`d` {
 				if arg is i64 {
-					formatted := apply_int_spec(spec, arg)
-					b.write_string(formatted)
+					b.write_string(apply_int_spec(spec, arg))
+				} else if arg is Decimal {
+					b.write_string(apply_int_spec(spec, i64(arg.text.f64())))
 				} else {
 					b.write_string(to_string(arg))
 				}
@@ -323,6 +337,11 @@ fn jsonify_inner(v Value, indent string, current string) string {
 		i64 {
 			v.str()
 		}
+		Decimal {
+			text := v.text.f64().str()
+			// JSON has no infinity.
+			if text.contains('inf') { json_string(v.text) } else { text }
+		}
 		bool {
 			v.str()
 		}
@@ -413,6 +432,9 @@ fn json_string(s string) string {
 fn must_int(v Value) !int {
 	if v is i64 {
 		return int(v)
+	}
+	if v is Decimal {
+		return int(v.text.f64())
 	}
 	if v is string {
 		return v.int()

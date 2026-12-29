@@ -1,7 +1,10 @@
 module render
 
+import config
 import content
+import template
 import time
+import yaml
 
 struct PageMdCase {
 	page     content.Page
@@ -241,6 +244,24 @@ fn test_canonical_page_order_puts_optional_last() {
 	assert ordered[0].is_home
 	assert ordered[1].title == 'Guide'
 	assert ordered[2].title == 'Changelog'
+}
+
+fn test_llms_description_comes_from_the_params() {
+	for params, want in {
+		'tagline: Yes':                     'Yes'
+		'description: false\ntagline: Yes': 'Yes'
+		'description: d\ntagline: t':       'd'
+		'tagline: no':                      ''
+	} {
+		r := &Renderer{
+			cfg:    config.Config{
+				params: yaml.parse(params)!
+			}
+			site:   &content.Site{}
+			engine: template.new()
+		}
+		assert r.llms_site_description() == want, params
+	}
 }
 
 fn test_build_llms_txt_minimal_emits_h1_only() {

@@ -74,26 +74,31 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 	for k, v in doc.meta {
 		match k {
 			'title' {
-				p.title = v.str_or('')
+				p.title = v.text() or { return error('${abs_path}: `title` ${err}') }
 			}
 			'description' {
-				p.description = v.str_or('')
+				p.description = v.text() or { return error('${abs_path}: `description` ${err}') }
 			}
 			'layout' {
-				p.layout = v.str_or('')
+				p.layout = v.text() or { return error('${abs_path}: `layout` ${err}') }
 			}
 			'tags' {
 				if list := v.as_list() {
 					for el in list {
-						tag := tag_text(el) or { return error('${abs_path}: ${err}') }
+						tag := scalar_text(el) or {
+							return error('${abs_path}: a tag must be a text, not a list or a map')
+						}
 						if tag == '' {
 							return error('${abs_path}: a tag is empty: remove it, or put it in quotes if it is a text such as "null" or "#1"')
 						}
 						p.tags << tag
 					}
-				} else if v.str_or('-').replace(' ', '') !in ['', '[]'] {
-					return error('${abs_path}: `tags` must be a list, with one `- tag` per line')
+				} else if v.text_or('-') != '' {
+					return error('${abs_path}: `tags` must be a list, such as `[go, web]`')
 				}
+			}
+			'ogImage' {
+				v.setting() or { return error('${abs_path}: `ogImage` ${err}') }
 			}
 			'llms' {
 				// `llms: false` opts the page out of llms.txt outputs.
@@ -149,22 +154,11 @@ fn first_date(meta map[string]yaml.Value, keys []string) !time.Time {
 	return time.Time{}
 }
 
-fn tag_text(v yaml.Value) !string {
-	if v is bool || v is f64 {
-		// The text the author wrote is lost: `1.10` reads as 1.1, `on` as true.
-		return error('a tag without quotes was read as `${scalar_text(v) or { '' }}`, a number or a boolean: write the text you meant in quotes, such as "1.10" or "on"')
-	}
-	return scalar_text(v) or { return error('a tag must be a text, not a list or a map') }
-}
-
 fn scalar_text(v yaml.Value) ?string {
-	return match v {
-		string { v.trim_space() }
-		bool { v.str() }
-		i64 { v.str() }
-		f64 { v.str() }
-		else { none }
+	if v is []yaml.Value || v is map[string]yaml.Value {
+		return none
 	}
+	return v.text_or('').trim_space()
 }
 
 fn parse_iso(s string) ?time.Time {

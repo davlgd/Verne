@@ -247,7 +247,7 @@ fn (r &Renderer) llms_site_title() string {
 fn (r &Renderer) llms_site_description() string {
 	for key in ['description', 'tagline'] {
 		if v := r.cfg.params[key] {
-			s := v.str_or('')
+			s := v.text_if_set()
 			if s != '' {
 				return s
 			}

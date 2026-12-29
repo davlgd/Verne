@@ -38,9 +38,8 @@ Recognised top-level keys:
   `verne.yaml` (off by default). Tags that differ only by case (`Blog`,
   `blog`) are the same tag, shown with its most used spelling. The build
   stops when two other tags lead to the same `<slug>`, such as `web dev`
-  and `web-dev`, or when a tag is empty or has no letter or digit. Quote a
-  tag that YAML reads as something else than text: `"1.10"`, `"on"`,
-  `"null"`. Write one `- tag` per line: `tags: [go, rust]` stops the build.
+  and `web-dev`, or when a tag is empty or has no letter or digit. Both
+  `[go, web]` and one `- tag` per line work.
 - **`lastmod`** — *date, default `date`.* Last change of the page, for the
   sitemap, the feeds and the JSON-LD. Written like `date`, which replaces
   it when it is later.
@@ -52,10 +51,16 @@ Recognised top-level keys:
     H2 in `llms.txt` (URLs an LLM may skip for a shorter context) and
     moves it to the tail of `llms-full.txt`.
   - `true` (or omitted) leaves the page in its natural section.
+- **`ogImage`** — *string.* Address of the image of the page, for
+  `page.og_image` and the JSON-LD. `false` is the same as leaving the key
+  out: the first entry of `images` is used if it is a text, then
+  `params.defaultOgImage` in the JSON-LD of a post. A list, a map or `true`
+  stops the build.
 
-Anything else lands in `page.params.*` and is available to templates
-unchanged. Use this for theme-specific extras (hero blocks, custom
-metadata, whatever the layout needs).
+Anything else lands in `page.params.*` and is available to templates. Use
+this for theme-specific extras (hero blocks, custom metadata, whatever the
+layout needs). `yes`, `no`, `on` and `off` are booleans there, like `true`
+and `false`: quote them (`"Yes"`) to print them as written.
 
 ## Body Markdown
 

@@ -28,12 +28,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   those with several spaces or dashes in a row, which now count as one
   (#16).
 - The build stops when two different tags lead to the same address, or when
-  a tag has no letter or digit. They used to overwrite each other. A tag
-  that YAML reads as a decimal or a boolean must be quoted (`"1.10"`,
-  `"on"`); it used to become an empty tag. An empty tag (`null`, `""`)
-  stops the build too; its page used to replace the list of tags (#16).
-- The build stops when `tags` is not a list with one `- tag` per line, such
-  as `tags: [go, rust]`. The page used to lose its tags without a message.
+  a tag has no letter or digit. They used to overwrite each other. An empty
+  tag (`null`, `""`) stops the build too; its page used to replace the list
+  of tags (#16).
+- The build stops when `tags` is not a list, such as `tags: go`. The page
+  used to lose its tags without a message.
+- YAML lists and maps can be written on one line: `tags: [go, web]`,
+  `taxonomies: {tag: tags}`. They used to be read as text, without a
+  message. The build stops, with the line, on one that cannot be read. A
+  text that starts with a bracket may need quotes: `title: "[WIP]"` (#21).
+- The build stops when a setting that expects a text, such as `baseURL`,
+  `edit_url`, a permalink, a `url` of `summary` or `params.tagline`, is a
+  list or a map. The same goes for `ogImage` in a page. An address that is
+  `true` stops it too; `false` still turns the setting off.
+- The build stops when `frontmatter.date` in `verne.yaml` is not a list, such
+  as `date: pubDatetime`. It used to be ignored.
+- The build stops on a YAML text whose quote is not closed on its line, or is
+  followed by something else (`"Foo" and "Bar"`). The text used to keep some
+  of its quotes.
 - The build stops when a page without a date is in a section whose permalink
   uses `:year`, `:month` or `:day`. It used to be written under `/0/00/`.
 - YAML integers whose text would be lost, such as `007` or `+1`, are now
@@ -43,6 +55,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Texts that look like a number or a boolean are kept as written: `title:
+  2026`, `locale: no` or a tag `1.10` used to be empty or altered. A decimal
+  in `params` keeps its fraction in templates. A boolean in `params` stays a
+  boolean there: quote it (`"Yes"`) to print it as written (#22).
+- A YAML comment after a text with an apostrophe (`don't # note`) is no
+  longer part of the text. A quote only protects a `#` or a `: ` when it
+  starts the value: `Use "make # all" first` is now cut at the `#`, and the
+  list item `- Say "note: hi"` is now a map, so put the whole text in quotes
+  (`'Use "make # all" first'`).
+- The build stops, with the line, on a YAML key that is not at the column of
+  the others, such as one indented under a `key: value`. It used to be read
+  as a key of the parent map. Lines indented with tabs no longer lose their
+  first characters.
+- `verne init` puts quotes around a title or a tagline such as `Yes` or
+  `null`, which used to be read as something else than a text.
+- The text of a YAML `|` or `>` block keeps its `#` and its empty lines. What
+  followed a `#` used to be dropped as a comment.
+- The line given for an error in the frontmatter is the one of the file. It
+  was one too small.
 - The `lastmod` key of a page is now read, for the sitemap, the feeds, the
   JSON-LD and `page.lastmod`, which always repeated `date`. The build stops
   when it is not a valid date (#24).

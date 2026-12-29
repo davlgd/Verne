@@ -92,20 +92,20 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 		root:        root
 	}
 	if v := doc['baseURL'] {
-		raw := v.str_or('')
+		raw := v.setting() or { return error('config: `baseURL` ${err} (${path})') }
 		if raw != '' {
 			validate_base_url(raw) or { return error('config: ${err} (${path})') }
 		}
 		cfg.base_url = raw
 	}
 	if v := doc['locale'] {
-		cfg.locale = v.str_or('')
+		cfg.locale = v.text() or { return error('config: `locale` ${err} (${path})') }
 	}
 	if v := doc['title'] {
-		cfg.title = v.str_or('')
+		cfg.title = v.text() or { return error('config: `title` ${err} (${path})') }
 	}
 	if v := doc['theme'] {
-		cfg.theme = v.str_or('')
+		cfg.theme = v.text() or { return error('config: `theme` ${err} (${path})') }
 	}
 	if v := doc['enableRobotsTXT'] {
 		cfg.enable_robots = bool_of(v)
@@ -126,9 +126,13 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 				if list := lv.as_list() {
 					mut names := []string{cap: list.len}
 					for el in list {
-						names << el.str_or('')
+						names << el.text() or {
+							return error('config: `frontmatter.${k}` ${err} (${path})')
+						}
 					}
 					cfg.frontmatter_map[k] = names
+				} else if k == 'date' && lv.text_or('-') != '' {
+					return error('config: `frontmatter.date` must be a list, such as `[pubDatetime]` (${path})')
 				}
 			}
 		}
@@ -136,14 +140,21 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 	if v := doc['permalinks'] {
 		if m := v.as_map() {
 			for k, lv in m {
-				cfg.permalinks[k] = lv.str_or('')
+				pattern := lv.setting() or {
+					return error('config: `permalinks.${k}` ${err} (${path})')
+				}
+				if pattern != '' {
+					cfg.permalinks[k] = pattern
+				}
 			}
 		}
 	}
 	if v := doc['taxonomies'] {
 		if m := v.as_map() {
 			for k, lv in m {
-				cfg.taxonomies[k] = lv.str_or('')
+				cfg.taxonomies[k] = lv.setting() or {
+					return error('config: `taxonomies.${k}` ${err} (${path})')
+				}
 			}
 		}
 	}
@@ -158,7 +169,7 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 				if list := lv.as_list() {
 					mut names := []string{cap: list.len}
 					for el in list {
-						names << el.str_or('')
+						names << el.text_or('')
 					}
 					cfg.outputs[k] = names
 				}
@@ -168,6 +179,7 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 	if v := doc['params'] {
 		if m := v.as_map() {
 			cfg.params = m.clone()
+			check_params(m) or { return error('config: `params.${err} (${path})') }
 		}
 	}
 	if v := doc['security'] {
@@ -181,7 +193,7 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 		number_summary(mut cfg.summary, '')
 	}
 	if v := doc['edit_url'] {
-		raw := v.str_or('')
+		raw := v.setting() or { return error('config: `edit_url` ${err} (${path})') }
 		if raw != '' {
 			validate_url_scheme(raw, 'edit_url') or { return error('config: ${err} (${path})') }
 			if !raw.contains('{path}') {
@@ -191,6 +203,39 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 		}
 	}
 	return cfg
+}
+
+// check_params refuses what is not a text in the params that Verne reads itself,
+// for the JSON-LD, llms.txt, the projects and the footer links. The others are
+// for the theme only.
+fn check_params(params map[string]yaml.Value) ! {
+	for key in ['tagline', 'description', 'handle'] {
+		if v := params[key] {
+			v.text() or { return error('${key}` ${err}') }
+		}
+	}
+	for key in ['defaultOgImage', 'githubUser', 'projectsTopic'] {
+		if v := params[key] {
+			v.setting() or { return error('${key}` ${err}') }
+		}
+	}
+	if author := params['author'] {
+		fields := author.as_map() or { map[string]yaml.Value{} }
+		if v := fields['name'] {
+			v.text() or { return error('author.name` ${err}') }
+		}
+		if v := fields['url'] {
+			v.setting() or { return error('author.url` ${err}') }
+		}
+	}
+	if socials := params['socials'] {
+		links := socials.as_map() or { return }
+		for key in ['rss', 'github', 'gitlab', 'bluesky', 'x', 'linkedin'] {
+			if v := links[key] {
+				v.setting() or { return error('socials.${key}` ${err}') }
+			}
+		}
+	}
 }
 
 // number_summary walks a parsed summary and assigns hierarchical chapter
@@ -233,17 +278,17 @@ fn parse_summary(list []yaml.Value, depth int) ![]SummaryEntry {
 		// can render the group without a visible label or toggle.
 		if h := m['header'] {
 			out << SummaryEntry{
-				title:     h.str_or('')
+				title:     h.text() or { return error('summary: `header` ${err}') }
 				is_header: true
 			}
 			continue
 		}
 		mut entry := SummaryEntry{}
 		if t := m['title'] {
-			entry.title = t.str_or('')
+			entry.title = t.text() or { return error('summary: `title` ${err}') }
 		}
 		if u := m['url'] {
-			entry.url = u.str_or('')
+			entry.url = u.setting() or { return error('summary: `url` ${err}') }
 		}
 		// URL scheme validation must propagate — silently skipping a
 		// `javascript:` row would hide an XSS misconfiguration from the
@@ -308,7 +353,7 @@ fn validate_url_scheme(url string, field string) ! {
 
 fn bool_of(v yaml.Value) bool {
 	return match v {
-		bool { v }
+		yaml.Boolean { v.value }
 		string { v.to_lower() == 'true' || v == '1' }
 		i64 { v != 0 }
 		else { false }

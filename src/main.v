@@ -560,6 +560,10 @@ fn yaml_escape(s string) string {
 	// byte is one of those, even if the rest is harmless.
 	mut needs_quotes := s[0] in [u8(`-`), `?`, `[`, `]`, `{`, `}`, `,`, `*`, `&`, `!`, `|`, `>`,
 		`@`, `\``, `%`]
+	// Without quotes, these words are booleans, or nothing.
+	if s.to_lower() in ['true', 'false', 'yes', 'no', 'on', 'off', 'null', '~'] {
+		needs_quotes = true
+	}
 	if !needs_quotes {
 		for c in s {
 			if c == ` ` || c == `:` || c == `#` || c == `'` || c == `"` || c == `\\` || c < 0x20 {

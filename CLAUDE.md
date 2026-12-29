@@ -23,7 +23,7 @@ DSL spec does not require it, do not implement it. Add a TODO instead.
 
 - **V style**: `v fmt -w` everything. No exceptions.
 - **No external V dependencies**. Standard library only — today that is
-  `os`, `time`, `strings`, `crypto.sha256`, `encoding.base64`,
+  `os`, `time`, `strings`, `strconv`, `crypto.sha256`, `encoding.base64`,
   `encoding.utf8`, `x.json2`, and `net` / `net.http` / `net.urllib` for the
   dev server and the remote fetch.
 - **Modules are flat** under `src/<name>/`, siblings of `src/main.v`,
