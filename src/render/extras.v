@@ -274,8 +274,10 @@ fn summary_html(html string) string {
 		} else {
 			continue
 		}
-		if paragraphs >= 2 && depth == 0 && i < html.len {
-			return html[..i + 1]
+		if paragraphs >= 2 && depth == 0 {
+			// The name can be followed by spaces: `</div >`.
+			close := html.index_after('>', i) or { return html }
+			return html[..close + 1]
 		}
 	}
 	return html
