@@ -69,14 +69,10 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 		if marker.ordered != first.ordered || is_hr(lines[i].trim_space()) {
 			break
 		}
-		mut body := [marker.text]
-		// The first line of an item is never the start of an HTML block.
-		mut open := OpenBlock{
-			text: true
-		}
-		open = open.next(marker.text)
-		mut width := 0
+		mut open := OpenBlock{}.next(lines[i])
+		mut width := marker.width
 		i++
+		begin := i
 		end = i
 		for i < lines.len {
 			line := lines[i]
@@ -88,20 +84,21 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 			// Two columns are enough to belong to the item, even under `1. `,
 			// whose text starts at the third: authors rarely count them.
 			if indent >= marker.indent + 2 {
-				if width == 0 {
-					width = if indent < marker.width { indent } else { marker.width }
+				if indent < width {
+					width = indent
 				}
 			} else if i > end || !open.text || !is_wrapped_text(lines, i) {
 				break
 			}
-			for blank in lines[end..i] {
-				body << dedent(blank, width)
-				open = open.next(blank)
+			for gathered in lines[end..i + 1] {
+				open = open.next(gathered)
 			}
-			body << dedent(line, width)
-			open = open.next(body.last())
 			i++
 			end = i
+		}
+		mut body := [marker.text]
+		for line in lines[begin..end] {
+			body << dedent(line, width)
 		}
 		items << r.list_item(body)
 	}
@@ -138,10 +135,18 @@ fn (b OpenBlock) next(line string) OpenBlock {
 			fence: fence
 		}
 	}
-	if line.trim_space() == '' {
+	trimmed := line.trim_left(' \t')
+	if trimmed == '' {
 		return OpenBlock{}
 	}
-	if b.html || (!b.text && list_marker(line) == none && is_html_block_start(line)) {
+	text := after_markers(trimmed)
+	starts_item := text.len < trimmed.len
+	starts_html := if starts_item {
+		starts_block_tag(text)
+	} else {
+		!b.text && is_html_block_start(text)
+	}
+	if b.html || starts_html {
 		return OpenBlock{
 			html: true
 		}
@@ -151,7 +156,6 @@ fn (b OpenBlock) next(line string) OpenBlock {
 			table: true
 		}
 	}
-	text := after_markers(line)
 	return OpenBlock{
 		text: text != '' && !text.starts_with('>') && !interrupts_paragraph(text)
 	}
@@ -178,6 +182,41 @@ fn next_fence(open string, line string) string {
 	}
 	text := after_markers(line).trim_left(' ')
 	return text[..fence_open_len(text)]
+}
+
+// CodeTracker follows the code blocks of a source read line by line.
+struct CodeTracker {
+	fence  string // the run of characters that opened the block, '' outside
+	indent int    // columns a line needs to stay in the list item of the block
+	inside bool   // the line belongs to a block, its fences included
+	edge   bool   // the line is a fence
+}
+
+fn (c CodeTracker) next(line string) CodeTracker {
+	left_item := line.trim_space() != '' && indent_of(line) < c.indent
+	open := if left_item { '' } else { c.fence }
+	fence := next_fence(open, line)
+	return CodeTracker{
+		fence:  fence
+		indent: if open != '' { c.indent } else { item_indent(line) }
+		inside: open != '' || fence != ''
+		edge:   (open == '') != (fence == '')
+	}
+}
+
+// item_indent returns the columns that keep a line in the innermost list item
+// started on `line`, 0 when it starts none.
+fn item_indent(line string) int {
+	mut text := line
+	mut column := 0
+	mut needed := 0
+	for _ in 0 .. max_list_depth {
+		marker := list_marker(text) or { break }
+		needed = column + marker.indent + 2
+		column += marker.width
+		text = marker.text
+	}
+	return needed
 }
 
 fn after_markers(line string) string {

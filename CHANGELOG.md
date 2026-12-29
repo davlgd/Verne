@@ -42,8 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A page without a date no longer aborts the build when its theme prints a
   month name. `format_date` returns an empty string for it, `{% if
-  page.date %}` is false, and it no longer counts in the statistics and
-  the heatmap, nor gives the JSON-LD a `0000-00-00` date (#13).
+  page.date %}` is false, and it no longer counts in the heatmap or in the
+  first and last dates of the statistics, nor gives the JSON-LD a
+  `0000-00-00` date (#13).
 - List items can hold nested lists, paragraphs, code blocks and quotes, and
   a list starting at another number than 1 keeps it (#17).
 - A wrapped line of a list item no longer has to be indented (#17).

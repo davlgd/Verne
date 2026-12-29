@@ -289,6 +289,10 @@ fn test_lists() {
 		RenderCase{'table right after a list', '- a\n| b |\n| --- |', '<ul>\n<li>a</li>\n</ul>\n<table>\n<thead>\n<tr><th>b</th></tr>\n</thead>\n</table>\n'},
 		RenderCase{'text right after a table in an item', '- a\n\n  | b |\n  | --- |\n  | c |\nd', '<ul>\n<li>\n<p>a</p>\n<table>\n<thead>\n<tr><th>b</th></tr>\n</thead>\n<tbody>\n<tr><td>c</td></tr>\n</tbody>\n</table>\n</li>\n</ul>\n<p>d</p>\n'},
 		RenderCase{'text right after HTML in an item', '- a\n\n  <div>\n  b\n  </div>\nc', '<ul>\n<li>\n<p>a</p>\n<div>\nb\n</div>\n</li>\n</ul>\n<p>c</p>\n'},
+		RenderCase{'mixed indentation', '1. a\n   b\n  - c\n    - d', '<ol>\n<li>a\n b\n<ul>\n<li>c\n<ul>\n<li>d</li>\n</ul>\n</li>\n</ul>\n</li>\n</ol>\n'},
+		RenderCase{'text right after a quote in a nested item', '- a\n  - b\n    > q\nc', '<ul>\n<li>a\n<ul>\n<li>b\n<blockquote>\n<p>q</p>\n</blockquote>\n</li>\n</ul>\n</li>\n</ul>\n<p>c</p>\n'},
+		RenderCase{'text right after HTML in a nested item', '- a\n  - b\n\n    <div>\n    </div>\nc', '<ul>\n<li>a\n<ul>\n<li>\n<p>b</p>\n<div>\n</div>\n</li>\n</ul>\n</li>\n</ul>\n<p>c</p>\n'},
+		RenderCase{'item starting with a block tag', '- <div>*a*</div>\n\n  b\n- <p>c</p>\nd', '<ul>\n<li>\n<div>*a*</div>\n<p>b</p>\n</li>\n<li>\n<p>c</p>\n</li>\n</ul>\n<p>d</p>\n'},
 		RenderCase{'rule right after a list', '- a\n---\n', '<ul>\n<li>a</li>\n</ul>\n<hr>\n'},
 		RenderCase{'other kind of list', '- a\n2. b', '<ul>\n<li>a</li>\n</ul>\n<ol start="2">\n<li>b</li>\n</ol>\n'},
 		RenderCase{'three levels under a number, 2 spaces', '1. a\n  - b\n    - c', '<ol>\n<li>a\n<ul>\n<li>b\n<ul>\n<li>c</li>\n</ul>\n</li>\n</ul>\n</li>\n</ol>\n'},
@@ -323,6 +327,8 @@ fn test_deep_nesting_is_bounded() {
 	assert got.count('<ul>') == max_list_depth
 	assert got.count('</ul>') == max_list_depth
 	assert got.contains('end')
+	quoted := render_default('- > '.repeat(1_000) + 'end')
+	assert quoted.count('<ul>') == max_list_depth
 }
 
 fn test_a_paragraph_can_start_with_an_autolink() {
@@ -331,7 +337,8 @@ fn test_a_paragraph_can_start_with_an_autolink() {
 }
 
 fn test_code_block_indented_less_than_the_item_text() {
-	for src in ['1. a\n  ```\n  b:\n    c\n  ```', '10. a\n   ```\n   b:\n     c\n   ```'] {
+	for src in ['1. a\n   b\n\n  ```\n  b:\n    c\n  ```', '1. a\n  ```\n  b:\n    c\n  ```',
+		'10. a\n   ```\n   b:\n     c\n   ```'] {
 		assert render_default(src).contains('<code>b:\n  c\n</code>'), src
 	}
 }
@@ -347,4 +354,9 @@ fn test_toc_and_plain_follow_every_code_block() {
 	assert toc.count('<li>') == 1, toc
 	assert toc.contains('Real'), toc
 	assert plain(src).ends_with('## code Real title'), plain(src)
+	// The block ends with its item, even without a closing fence.
+	for unclosed in ['- ```sh\n  make\n\n## Install\n', '1. - ```sh\n     make\n## Install\n'] {
+		assert table_of_contents(unclosed).contains('Install'), unclosed
+		assert plain(unclosed) == 'make Install', plain(unclosed)
+	}
 }
