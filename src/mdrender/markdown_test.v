@@ -279,6 +279,8 @@ fn test_lists() {
 		RenderCase{'wrapped text', '- a\n  b', '<ul>\n<li>a\nb</li>\n</ul>\n'},
 		RenderCase{'a year at the start of a line', '- since\n  2024. Yes', '<ul>\n<li>since\n2024. Yes</li>\n</ul>\n'},
 		RenderCase{'quote', '- > a', '<ul>\n<li>\n<blockquote>\n<p>a</p>\n</blockquote>\n</li>\n</ul>\n'},
+		RenderCase{'custom element', '- <form-field></form-field> *b*', '<ul>\n<li><form-field></form-field> <em>b</em></li>\n</ul>\n'},
+		RenderCase{'wrapped line with a custom element', '1. a\n<form-field></form-field> b\n2. c', '<ol>\n<li>a\n<form-field></form-field> b</li>\n<li>c</li>\n</ol>\n'},
 		RenderCase{'inline HTML', '- <kbd>K</kbd> *b*', '<ul>\n<li><kbd>K</kbd> <em>b</em></li>\n</ul>\n'},
 		RenderCase{'empty item without trailing space', '- a\n-\n- c', '<ul>\n<li>a</li>\n<li></li>\n<li>c</li>\n</ul>\n'},
 		RenderCase{'empty number without trailing space', '1. a\n2.\n3. c', '<ol>\n<li>a</li>\n<li></li>\n<li>c</li>\n</ol>\n'},

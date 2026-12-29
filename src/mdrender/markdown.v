@@ -701,7 +701,9 @@ fn starts_block_tag(line string) bool {
 	for end < rest.len && rest[end].is_alnum() {
 		end++
 	}
-	return rest[..end].to_lower() in block_tags
+	// `<form-field>` is a custom element, not a form.
+	name_ends := end == rest.len || rest[end] in [` `, `\t`, `>`, `/`]
+	return name_ends && rest[..end].to_lower() in block_tags
 }
 
 fn (mut r Renderer) html_block(lines []string, start int) int {
