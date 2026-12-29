@@ -353,7 +353,7 @@ fn test_a_paragraph_can_start_with_an_autolink() {
 fn test_code_block_indented_less_than_the_item_text() {
 	for src in ['1. a\n      ```\n      b:\n        c\n      ```\n  note',
 		'1. a\n   b\n\n  ```\n  b:\n    c\n  ```', '1. a\n  ```\n  b:\n    c\n  ```',
-		'10. a\n   ```\n   b:\n     c\n   ```'] {
+		'10. a\n   ```\n   b:\n     c\n   ```', '1. a\n   - ~~~\n     x\n  ~~~\n  b:\n    c\n  ~~~'] {
 		assert render_default(src).contains('<code>b:\n  c\n</code>'), src
 	}
 }

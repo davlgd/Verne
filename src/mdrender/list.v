@@ -85,7 +85,10 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 			// Two columns are enough to belong to the item, even under `1. `,
 			// whose text starts at the third: authors rarely count them.
 			if indent >= marker.indent + 2 {
-				if indent < width && state.open.fence == '' {
+				// The code of an open fence keeps its margin, unless the line leaves the
+				// item that holds the fence.
+				if indent < width
+					&& (state.open.fence == '' || indent < state.items.last().needed) {
 					width = indent
 				}
 			} else if i > end || !state.open.text || !is_wrapped_text(lines, i) {
@@ -226,7 +229,7 @@ fn (c BlockTracker) next(lines []string, i int) BlockTracker {
 			open = OpenBlock{}
 		}
 	}
-	if c.open.fence == '' && line.trim_space() != '' {
+	if open.fence == '' && line.trim_space() != '' {
 		items = narrow(items, indent)
 	}
 	was_code := open.fence != ''

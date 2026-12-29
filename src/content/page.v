@@ -85,6 +85,8 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 						}
 						p.tags << tag
 					}
+				} else if v.str_or('-') !in ['', '[]'] {
+					return error('${abs_path}: `tags` must be a list, with one `- tag` per line')
 				}
 			}
 			'llms' {
