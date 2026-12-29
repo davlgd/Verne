@@ -61,7 +61,14 @@ fn test_the_cache_is_replaced_and_never_written_through_a_link() {
 	entry := os.join_path(dir, 'entry')
 	os.write_file(outside, 'mine')!
 	os.symlink(outside, entry)!
+	recent, old := entry + '-1-1', entry + '-1-2'
+	for draft in [recent, old] {
+		os.write_file(draft, '[')!
+	}
+	os.utime(old, 1, 1)!
 	write_cache(entry, '[new]')!
+	assert os.exists(recent) && !os.exists(old), 'only old drafts are removed'
+	os.rm(recent)!
 	assert os.read_file(outside)! == 'mine'
 	assert os.read_file(entry)! == '[new]' && !os.is_link(entry)
 	assert os.ls(dir)!.len == 2, 'the draft is still there'

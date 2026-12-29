@@ -52,11 +52,11 @@ pub fn render_document(src string, opts Options) Document {
 	mut r := Renderer{
 		opts: opts
 	}
-	r.outline.reserve_ids(src)
 	body := r.render(src)
+	ids := r.outline.ids()
 	return Document{
-		html:  body
-		toc:   r.outline.table_of_contents()
+		html:  fill_ids(body, ids)
+		toc:   r.outline.table_of_contents(ids)
 		plain: r.outline.texts.join(' ')
 	}
 }

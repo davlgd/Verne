@@ -224,7 +224,9 @@ site.projects               []{name, desc, tag, stars, status, year, url}
                                     without the `params.projectsTopic` topic
                                     when it is set)
 site.projects_error         string  (why site.projects is empty, "" when the
-                                    request or its last saved answer worked)
+                                    request or its last saved answer worked;
+                                    only a warning of the build tells that a
+                                    saved answer replaced a failed request)
 site.heatmap                []{year, month, count, key, level}  (flat)
 site.heatmap_years          []{year, cells: [{year, month, count, key,
                                               level, empty}; 12]}

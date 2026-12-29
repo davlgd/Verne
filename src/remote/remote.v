@@ -115,8 +115,21 @@ fn read_cache(path string, opts Options) ?string {
 	return body
 }
 
+// remove_old_drafts deletes what builds interrupted in write_cache left behind.
+fn remove_old_drafts(path string) {
+	dir := os.dir(path)
+	for name in os.ls(dir) or { return } {
+		draft := os.join_path(dir, name)
+		if name.starts_with(os.file_name(path) + '-')
+			&& time.now().unix() - os.file_last_mod_unix(draft) > 3600 {
+			os.rm(draft) or {}
+		}
+	}
+}
+
 fn write_cache(path string, body string) ! {
 	os.mkdir_all(os.dir(path))!
+	remove_old_drafts(path)
 	// The previous copy is the fallback: it stays until the new one is complete.
 	// Renaming also replaces a link that a site ships here, instead of writing to
 	// the file it leads to.
