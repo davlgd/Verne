@@ -5,6 +5,16 @@ All notable changes to Verne will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Verne builds again with current V (0.5.3 a79faa6). V no longer searches
+  `modules/` directories, rejects sum types that contain themselves by
+  value, and deprecates `os.execute`; 0.3.0 fails to compile there (#9).
+- `verne server --open` no longer holds up the first page until the
+  browser opener exits.
+
 ## [0.3.0] - 2026-08-31
 
 ### Added
