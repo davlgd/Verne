@@ -111,6 +111,15 @@ fn fake_verne(root string, body string) string {
 	return exe
 }
 
+fn test_the_warnings_of_a_build_are_told_from_its_error() {
+	warnings, reason := split_output('verne: warning: old list\nBuilt 3 pages in 2ms\n')
+	assert warnings == ['verne: warning: old list']
+	assert reason == 'Built 3 pages in 2ms'
+	both, failure := split_output(warning_line('a\n  because') + '\nverne: template: boom\n  line 2\nverne: warning: b\n')
+	assert both == ['verne: warning: a because', 'verne: warning: b']
+	assert failure == 'template: boom\n  line 2'
+}
+
 fn test_rebuild_swaps_in_a_good_build_and_keeps_the_last_one_on_failure() {
 	$if windows {
 		return
@@ -135,6 +144,12 @@ fn test_rebuild_swaps_in_a_good_build_and_keeps_the_last_one_on_failure() {
 	bad := fake_verne(root, 'echo "verne: template: boom" >&2; exit 1')
 	mut failure := ''
 	rebuild(bad, ServerOptions{}, cfg) or { failure = err.msg() }
+	assert failure == 'template: boom'
+	assert os.read_file(page)! == 'new'
+
+	warned := fake_verne(root, 'echo "verne: warning: old list" >&2; echo "verne: template: boom" >&2; exit 1')
+	failure = ''
+	rebuild(warned, ServerOptions{}, cfg) or { failure = err.msg() }
 	assert failure == 'template: boom'
 	assert os.read_file(page)! == 'new'
 

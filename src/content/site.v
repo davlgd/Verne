@@ -5,10 +5,8 @@ module content
 
 import os
 import time
-import x.json2
 import config
 import highlight
-import remote
 import template
 
 @[heap]
@@ -31,6 +29,7 @@ pub mut:
 	footer_socials        []SocialLink  // ordered, only the ones configured
 	projects              []Project     // GitHub repos fetched at build time
 	projects_error        string        // empty on success
+	warnings              []string      // for the author, printed by the CLI
 	recent_posts          []&Page       // newest-first, capped at recent_posts_limit
 	has_more_posts        bool          // true when total posts > recent_posts_limit
 }
@@ -61,18 +60,6 @@ pub struct SocialLink {
 pub:
 	label string
 	url   string
-}
-
-pub struct Project {
-pub:
-	name       string
-	desc       string
-	tag        string // first topic, or lowercased language
-	stars      int
-	status     string // active | inactive | old | archived
-	year       int    // creation year
-	updated_at string
-	url        string
 }
 
 pub struct HeatmapCell {
@@ -211,98 +198,6 @@ fn (s &Site) recent_posts_limit() int {
 	}
 
 	return if n > 0 { n } else { default_recent_posts_limit }
-}
-
-fn (mut s Site) fetch_projects() {
-	user_v := s.cfg.params['githubUser'] or { return }
-	user := user_v.str_or('')
-	if user.len == 0 {
-		return
-	}
-	topic := if v := s.cfg.params['projectsTopic'] { v.str_or('') } else { '' }
-	url := 'https://api.github.com/users/${user}/repos?per_page=100&type=public&sort=updated&direction=desc'
-	mut headers := map[string]string{}
-	headers['Accept'] = 'application/vnd.github+json'
-	headers['User-Agent'] = 'verne-static-generator'
-	if token := os.getenv_opt('GITHUB_TOKEN') {
-		if token.len > 0 {
-			headers['Authorization'] = 'Bearer ${token}'
-		}
-	}
-	resp := remote.get(url, remote.Options{ headers: headers }) or {
-		s.projects_error = err.msg()
-		return
-	}
-	parsed := json2.decode[json2.Any](resp.body) or {
-		s.projects_error = 'parse: ${err.msg()}'
-		return
-	}
-	repos_arr := parsed.as_array()
-	this_year := time.now().year
-	mut out := []Project{cap: repos_arr.len}
-	for r_any in repos_arr {
-		r := r_any.as_map()
-		fork := (r['fork'] or { json2.Any(false) }).bool()
-		private := (r['private'] or { json2.Any(false) }).bool()
-		desc := (r['description'] or { json2.Any('') }).str()
-		if fork || private || desc.len == 0 {
-			continue
-		}
-		topics_arr := (r['topics'] or { json2.Any([]json2.Any{}) }).as_array()
-		if topic.len > 0 {
-			mut found := false
-			for tv in topics_arr {
-				if tv.str() == topic {
-					found = true
-					break
-				}
-			}
-			if !found {
-				continue
-			}
-		}
-		created := (r['created_at'] or { json2.Any('') }).str()
-		updated := (r['updated_at'] or { json2.Any('') }).str()
-		archived := (r['archived'] or { json2.Any(false) }).bool()
-		language := (r['language'] or { json2.Any('') }).str()
-		html_url := (r['html_url'] or { json2.Any('') }).str()
-		stars := int((r['stargazers_count'] or { json2.Any(i64(0)) }).int())
-		name := (r['name'] or { json2.Any('') }).str()
-		year := if created.len >= 4 { created[..4].int() } else { 0 }
-		upd_year := if updated.len >= 4 { updated[..4].int() } else { 0 }
-		mut status := 'inactive'
-		if archived {
-			status = 'archived'
-		} else if this_year - upd_year > 5 {
-			status = 'old'
-		} else if upd_year >= this_year - 1 {
-			status = 'active'
-		}
-		mut tag := language.to_lower()
-		if topics_arr.len > 0 {
-			tag = topics_arr[0].str()
-		}
-		out << Project{
-			name:       name
-			desc:       desc
-			tag:        tag
-			stars:      stars
-			status:     status
-			year:       year
-			updated_at: updated
-			url:        html_url
-		}
-	}
-	out.sort_with_compare(fn (a &Project, b &Project) int {
-		return if a.updated_at > b.updated_at {
-			-1
-		} else if a.updated_at < b.updated_at {
-			1
-		} else {
-			0
-		}
-	})
-	s.projects = out
 }
 
 fn (mut s Site) compute_jsonld_for_pages() {
