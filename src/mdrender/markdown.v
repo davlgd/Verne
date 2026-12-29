@@ -199,16 +199,13 @@ pub fn table_of_contents(src string) string {
 	mut headings := []Heading{}
 	lines := src.split_into_lines()
 	mut i := 0
-	mut in_fence := false
+	mut fence := ''
 	for i < lines.len {
 		l := lines[i]
 		t := l.trim_left(' ')
-		if fence_open_len(t) > 0 {
-			in_fence = !in_fence
-			i++
-			continue
-		}
-		if in_fence {
+		was_open := fence != ''
+		fence = next_fence(fence, l)
+		if was_open || fence != '' {
 			i++
 			continue
 		}
@@ -681,6 +678,29 @@ fn is_html_block_start(line string) bool {
 	return false
 }
 
+// block_tags are the elements that end a paragraph, as in CommonMark; the others,
+// such as `<kbd>`, are part of its text.
+const block_tags = ['address', 'article', 'aside', 'blockquote', 'body', 'center', 'dd', 'details',
+	'dialog', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2',
+	'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'iframe', 'legend', 'li', 'main', 'menu', 'nav', 'ol',
+	'p', 'pre', 'script', 'section', 'style', 'summary', 'table', 'tbody', 'td', 'textarea', 'tfoot',
+	'th', 'thead', 'tr', 'ul']
+
+fn starts_block_tag(line string) bool {
+	if line.starts_with('<!') {
+		return true
+	}
+	if !line.starts_with('<') {
+		return false
+	}
+	rest := line[1..].trim_string_left('/')
+	mut end := 0
+	for end < rest.len && rest[end].is_alnum() {
+		end++
+	}
+	return rest[..end].to_lower() in block_tags
+}
+
 fn (mut r Renderer) html_block(lines []string, start int) int {
 	mut i := start
 	for i < lines.len {
@@ -1119,14 +1139,16 @@ pub fn escape_attr(s string) string {
 pub fn plain(src string) string {
 	mut out := strings.new_builder(src.len)
 	mut i := 0
-	mut in_fence := false
+	mut fence := ''
 	lines := src.replace('\r\n', '\n').split('\n')
 	for line in lines {
-		if fence_open_len(line) > 0 {
-			in_fence = !in_fence
+		was_open := fence != ''
+		fence = next_fence(fence, line)
+		if was_open != (fence != '') {
+			// The line opens or closes a code block.
 			continue
 		}
-		if in_fence {
+		if was_open {
 			// Code-block tokens count as words. Append the line verbatim
 			// so word_count and plain include them.
 			t := line.trim_space()

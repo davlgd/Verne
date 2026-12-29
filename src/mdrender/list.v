@@ -70,7 +70,11 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 			break
 		}
 		mut body := [marker.text]
-		mut fence := next_fence('', marker.text)
+		// The first line of an item is never the start of an HTML block.
+		mut open := OpenBlock{
+			text: true
+		}
+		open = open.next(marker.text)
 		mut width := 0
 		i++
 		end = i
@@ -87,14 +91,15 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 				if width == 0 {
 					width = if indent < marker.width { indent } else { marker.width }
 				}
-			} else if i > end || fence != '' || !is_lazy_continuation(body.last(), line) {
+			} else if i > end || !open.text || !is_wrapped_text(lines, i) {
 				break
 			}
 			for blank in lines[end..i] {
 				body << dedent(blank, width)
+				open = open.next(blank)
 			}
 			body << dedent(line, width)
-			fence = next_fence(fence, body.last())
+			open = open.next(body.last())
 			i++
 			end = i
 		}
@@ -116,16 +121,53 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 	return end
 }
 
-// is_lazy_continuation reports whether `line`, which is not indented, goes on
-// with the text of the item whose last line is `previous`:
+// OpenBlock tells what the last line gathered for an item belongs to. Only text
+// can go on without indentation.
+struct OpenBlock {
+	text  bool
+	table bool
+	html  bool
+	fence string // the run of characters that opened it, '' outside code
+}
+
+// next returns the block open once `line` is read.
+fn (b OpenBlock) next(line string) OpenBlock {
+	fence := next_fence(b.fence, line)
+	if b.fence != '' || fence != '' {
+		return OpenBlock{
+			fence: fence
+		}
+	}
+	if line.trim_space() == '' {
+		return OpenBlock{}
+	}
+	if b.html || (!b.text && list_marker(line) == none && is_html_block_start(line)) {
+		return OpenBlock{
+			html: true
+		}
+	}
+	if line.contains('|') && (b.table || is_table_separator(line)) {
+		return OpenBlock{
+			table: true
+		}
+	}
+	text := after_markers(line)
+	return OpenBlock{
+		text: text != '' && !text.starts_with('>') && !interrupts_paragraph(text)
+	}
+}
+
+// is_wrapped_text reports whether the line at `i`, which is not indented, can go
+// on with the text of the item above it:
 //
 //   1. a long step
 //   wrapped here
-fn is_lazy_continuation(previous string, line string) bool {
-	text := after_markers(previous)
-	return text != '' && !text.starts_with('>') && !interrupts_paragraph(text)
-		&& !interrupts_paragraph(line) && list_marker(line) == none && !is_html_block_start(line)
-		&& !line.contains('|')
+fn is_wrapped_text(lines []string, i int) bool {
+	line := lines[i]
+	if interrupts_paragraph(line) || list_marker(line) != none || starts_block_tag(line) {
+		return false
+	}
+	return !(line.contains('|') && i + 1 < lines.len && is_table_separator(lines[i + 1]))
 }
 
 // next_fence returns the fence still open after `line`, given the one open

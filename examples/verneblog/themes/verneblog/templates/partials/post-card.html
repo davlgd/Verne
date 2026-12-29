@@ -6,9 +6,9 @@
       <span class="vbg-cover-label">{{ p.params.cover_label | default(p.section) }}</span>
     </div>
     <div class="vbg-card-body">
-      {%- if p.params.tags -%}
+      {%- if p.tags -%}
       <div class="vbg-tags">
-        {%- for t in p.params.tags %}<span class="vbg-tag vbg-tag--sm">{{ t }}</span>{% endfor -%}
+        {%- for t in p.tags %}<span class="vbg-tag vbg-tag--sm">{{ t }}</span>{% endfor -%}
       </div>
       {%- endif %}
       <h3 class="vbg-card-title">{{ p.title }}</h3>

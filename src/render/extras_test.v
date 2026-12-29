@@ -1,5 +1,8 @@
 module render
 
+import config
+import content
+import os
 import time
 
 fn test_summary_html_stops_after_two_paragraphs() {
@@ -25,4 +28,82 @@ fn test_summary_html_is_linear() {
 fn test_encode_non_ascii() {
 	assert encode_non_ascii('https://a.b/tags/日/?q=1') == 'https://a.b/tags/%E6%97%A5/?q=1'
 	assert encode_non_ascii('https://a.b/c d/') == 'https://a.b/c d/'
+}
+
+fn test_summary_html_never_cuts_a_quote() {
+	quote := '<blockquote role="note">\n<p class="callout-badge">Note</p>\n<p>a</p>\n</blockquote>'
+	assert summary_html('${quote}\n<p>b</p>\n') == quote
+}
+
+fn write_site(root string, posts map[string]string) {
+	os.rmdir_all(root) or {}
+	templates := 'themes/t/templates'
+	mut files := {
+		'themes/t/assets/css/fonts.css':     ''
+		'themes/t/assets/css/style.css':     ''
+		'themes/t/assets/js/app.js':         ''
+		'${templates}/index.html':           'home'
+		'${templates}/_default/single.html': '{% for t in page.tags %}<a href="/tags/{{ t | slugify }}/">{{ t }}</a>{% endfor %}'
+		'${templates}/_default/term.html':   '{{ page.term }}:{{ page.pages | length }}'
+	}
+	for name, front in posts {
+		files['content/posts/${name}.md'] = '---\ntitle: ${name}\n${front}---\nx\n'
+	}
+	for path, text in files {
+		full := os.join_path(root, path)
+		os.mkdir_all(os.dir(full)) or { panic(err) }
+		os.write_file(full, text) or { panic(err) }
+	}
+}
+
+fn build(root string) ! {
+	cfg := config.Config{
+		root:       root
+		theme:      't'
+		base_url:   'https://example.com/'
+		taxonomies: {
+			'tag': 'tags'
+		}
+	}
+	mut r := new(cfg, content.build_site(cfg)!)!
+	r.build()!
+}
+
+fn test_tag_links_pages_feeds_and_sitemap_agree() {
+	root := os.join_path(os.temp_dir(), 'verne-extras-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	write_site(root, {
+		'a': 'tags:\n  - Blog\n  - C++\n  - node.js\n'
+		'b': 'tags:\n  - blog\n  - 日本\n'
+	})
+	build(root)!
+	public := os.join_path(root, 'public')
+	read := fn [public] (path string) string {
+		return os.read_file(os.join_path(public, path)) or { panic(err) }
+	}
+	assert read('tags/blog/index.html') == 'Blog:2'
+	assert read('posts/a/index.html') == '<a href="/tags/blog/">Blog</a><a href="/tags/cplusplus/">C++</a><a href="/tags/nodejs/">node.js</a>'
+	assert read('tags/blog/index.xml').count('<item>') == 2
+	sitemap := read('sitemap.xml')
+	tags_feed := read('tags/index.xml')
+	mut dirs := os.ls(os.join_path(public, 'tags'))!.filter(!it.ends_with('.xml'))
+	dirs.sort()
+	assert dirs == ['blog', 'cplusplus', 'nodejs', '日本']
+	for dir in dirs {
+		url := encode_non_ascii('https://example.com/tags/${dir}/')
+		assert sitemap.contains('<loc>${url}</loc>'), dir
+		assert tags_feed.contains('<link>${url}</link>'), dir
+		assert read('tags/${dir}/index.xml').contains('<link>${url}</link>'), dir
+	}
+
+	write_site(root, {
+		'bad': 'date: 02/01/2026\n'
+	})
+	build(root) or {
+		assert err.msg().contains('bad.md'), err.msg()
+		return
+	}
+	assert false, 'accepted an invalid date'
 }

@@ -58,6 +58,8 @@ permalinks:
 
 Tokens: `:slug`, `:year`, `:month`, `:day`, `:section`, `:filename`. A
 section without an explicit permalink defaults to `/<section>/<slug>/`.
+With `:year`, `:month` or `:day`, every page of the section needs a date:
+the build stops on one that has none.
 
 ## `summary`
 

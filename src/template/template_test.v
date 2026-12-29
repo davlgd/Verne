@@ -329,6 +329,8 @@ fn test_slugify_table() {
 		'日本':               '日本'
 		'Привет, Мир':        'привет-мир'
 		'l’œuvre — « deux »': 'loeuvre-deux'
+		'🚀':                 ''
+		'🚀 Launch':          'launch'
 		'!!!':                ''
 		'':                   ''
 	}

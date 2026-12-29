@@ -28,7 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   those with several spaces or dashes in a row, which now count as one
   (#16).
 - The build stops when two different tags lead to the same address, or when
-  a tag has no letter or digit. They used to overwrite each other (#16).
+  a tag has no letter or digit. They used to overwrite each other. A tag
+  that YAML reads as a decimal or a boolean must be quoted (`"1.10"`,
+  `"on"`); it used to become an empty tag (#16).
+- The build stops when a page without a date is in a section whose permalink
+  uses `:year`, `:month` or `:day`. It used to be written under `/0/00/`.
+- YAML integers whose text would be lost, such as `007` or `+1`, are now
+  kept as text.
 - A number other than 1 at the start of a line no longer cuts a paragraph
   to open a list, as in CommonMark.
 
@@ -37,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A page without a date no longer aborts the build when its theme prints a
   month name. `format_date` returns an empty string for it, `{% if
   page.date %}` is false, and it no longer counts in the statistics and
-  the heatmap (#13).
+  the heatmap, nor gives the JSON-LD a `0000-00-00` date (#13).
 - List items can hold nested lists, paragraphs, code blocks and quotes, and
   a list starting at another number than 1 keeps it (#17).
 - A wrapped line of a list item no longer has to be indented (#17).
@@ -45,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as the start of a code block.
 - Inline code between several backticks (``` ``a`b`` ```) no longer keeps some
   of them.
+- The table of contents and `page.plain` now follow code blocks that start on
+  the same line as a list marker, or that hold another kind of fence.
+- The summary of a page in the feeds no longer stops inside a list or a
+  quote, and links to addresses with non-ASCII characters are encoded.
 - An indented code fence no longer keeps its own indentation in the code.
 - A paragraph can start with an autolink (`<https://…>`).
 - Verne builds again with current V (0.5.3 a79faa6). V no longer searches
