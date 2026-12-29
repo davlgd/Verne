@@ -17,7 +17,7 @@ fn (mut s Site) merge_tag_spellings() {
 	spellings.sort()
 	mut chosen := map[string]string{}
 	for t in spellings {
-		key := lowercase(t)
+		key := template.lowercase(t)
 		if current := chosen[key] {
 			if uses[t] <= uses[current] {
 				continue
@@ -28,18 +28,13 @@ fn (mut s Site) merge_tag_spellings() {
 	for mut p in s.pages {
 		mut tags := []string{cap: p.tags.len}
 		for t in p.tags {
-			tag := chosen[lowercase(t)] or { t }
+			tag := chosen[template.lowercase(t)] or { t }
 			if tag !in tags {
 				tags << tag
 			}
 		}
 		p.tags = tags
 	}
-}
-
-// lowercase also covers accented letters, unlike string.to_lower.
-fn lowercase(s string) string {
-	return s.runes().map(it.to_lower()).string()
 }
 
 // check_tag_slugs refuses tags that would be written over each other, or over

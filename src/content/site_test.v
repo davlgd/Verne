@@ -382,6 +382,13 @@ fn test_tags_that_differ_by_case_are_one_tag() {
 	assert site.popular_tags.map('${it.name} ${it.count}') == ['Blog 3', 'Été 2', 'Rust 1']
 }
 
+fn test_a_final_sigma_is_the_same_letter() {
+	mut site := tagged_site(['ΝΌΜΟΣ'], ['Νόμος'], ['Νόμος'])
+	site.build_taxonomies()!
+	assert site.pages.all(it.tags == ['Νόμος'])
+	assert template.slugify('ΝΌΜΟΣ') == template.slugify('Νόμος')
+}
+
 fn test_the_most_used_spelling_wins() {
 	site := tagged_site(['API'], ['Api'], ['Api'])
 	assert site.pages.all(it.tags == ['Api'])

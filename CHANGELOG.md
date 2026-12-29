@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that YAML reads as a decimal or a boolean must be quoted (`"1.10"`,
   `"on"`); it used to become an empty tag. An empty tag (`null`, `""`)
   stops the build too; its page used to replace the list of tags (#16).
+- The build stops when `tags` is not a list with one `- tag` per line, such
+  as `tags: [go, rust]`. The page used to lose its tags without a message.
 - The build stops when a page without a date is in a section whose permalink
   uses `:year`, `:month` or `:day`. It used to be written under `/0/00/`.
 - YAML integers whose text would be lost, such as `007` or `+1`, are now

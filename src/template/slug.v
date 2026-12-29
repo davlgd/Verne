@@ -9,7 +9,7 @@ import strings
 // slugify turns a name into a lowercase URL path segment (`Été 2026` →
 // `ete-2026`, `C++` → `cplusplus`), or '' when it has no letter or digit.
 pub fn slugify(s string) string {
-	runes := compose(s.runes().map(it.to_lower()))
+	runes := compose(lowercase(s).runes())
 	mut out := strings.new_builder(s.len)
 	mut dash := false
 	for i, r in runes {
@@ -28,6 +28,12 @@ pub fn slugify(s string) string {
 		out.write_string(part)
 	}
 	return out.str()
+}
+
+// lowercase also covers accented letters, unlike string.to_lower, and gives the
+// Greek sigma one form: `Σ` does not tell whether it ends a word, as `ς` does.
+pub fn lowercase(s string) string {
+	return s.runes().map(it.to_lower()).string().replace('ς', 'σ')
 }
 
 // compositions lists the Cyrillic, modern Greek and Japanese letters after the letter and the accent

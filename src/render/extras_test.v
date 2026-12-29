@@ -167,6 +167,8 @@ fn test_build_site_applies_date_and_tag_rules() {
 	write_site(root, {
 		'_index': ''
 		'a':      'date: 2026-01-02\ntags:\n  - Blog\n'
+		'none':   'date: 2026-01-02\ntags:\n'
+		'empty':  'date: 2026-01-02\ntags: []\n'
 		'b':      'date: 2026-01-03\ntags:\n  - blog\n'
 	})
 	site := content.build_site(cfg)!
@@ -177,11 +179,13 @@ fn test_build_site_applies_date_and_tag_rules() {
 	assert site.pages.any(it.rel_permalink == '/posts/')
 
 	for front, want in {
-		'':                                    'needs a date'
-		'date: 2026-01-02\ntags:\n  - 1.10\n': 'tag'
-		'tags:\n- go\ndate: 02/01/2026\n':     'not a valid date'
-		'date: 2026-01-02\ntags:\n  - null\n': 'a tag is empty'
-		'date: 2026-01-02\ntags:\n  - #foo\n': 'a tag is empty'
+		'':                                     'needs a date'
+		'date: 2026-01-02\ntags:\n  - 1.10\n':  'tag'
+		'tags:\n- go\ndate: 02/01/2026\n':      'not a valid date'
+		'date: 2026-01-02\ntags:\n  - null\n':  'a tag is empty'
+		'date: 2026-01-02\ntags:\n  - #foo\n':  'a tag is empty'
+		'date: 2026-01-02\ntags: [go, rust]\n': '`tags` must be a list'
+		'date: 2026-01-02\ntags: go\n':         '`tags` must be a list'
 	} {
 		write_site(root, {
 			'bad': front
