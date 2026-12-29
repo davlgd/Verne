@@ -36,8 +36,9 @@ Recognised top-level keys:
   `verne.yaml` (off by default). Tags that differ only by case (`Blog`,
   `blog`) are the same tag, shown with its most used spelling. The build
   stops when two other tags lead to the same `<slug>`, such as `web dev`
-  and `web-dev`, or when a tag has no letter or digit. Quote a tag that
-  YAML reads as a decimal or a boolean: `"1.10"`, `"on"`.
+  and `web-dev`, or when a tag is empty or has no letter or digit. Quote a
+  tag that YAML reads as something else than text: `"1.10"`, `"on"`,
+  `"null"`.
 - **`lastmod`** — *date.* Optional last-modified timestamp.
 - **`llms`** — *bool or `"optional"`, default `true`.* Controls how the
   page appears in the [llmstxt.org](https://llmstxt.org/) outputs.

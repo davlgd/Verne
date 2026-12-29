@@ -30,14 +30,16 @@ pub fn slugify(s string) string {
 	return out.str()
 }
 
-// compositions lists Cyrillic, Greek and Japanese letters after the letter and the accent
+// compositions lists the Cyrillic, modern Greek and Japanese letters after the letter and the accent
 // they can also be written with. Latin letters are not here: they lose their accent.
 const compositions = [
 	['\u0300', 'еѐиѝ'],
 	['\u0301', 'гѓкќαάεέηήιίοόυύωώϊΐϋΰ'],
 	['\u0304', 'иӣуӯ'],
-	['\u0306', 'ийуўжӂ'],
-	['\u0308', 'еёіїаӓжӝзӟиӥоӧуӱчӵыӹэӭιϊυϋ'],
+	['\u0306', 'аӑеӗжӂийуў'],
+	['\u030b', 'уӳ'],
+	['\u030f', 'ѵѷ'],
+	['\u0308', 'аӓеёжӝзӟиӥіїоӧуӱчӵыӹәӛөӫэӭιϊυϋ'],
 	['\u3099',
 		'うゔかがきぎくぐけげこごさざしじすずせぜそぞただちぢつづてでとどはばひびふぶへべほぼゝゞウヴカガキギクグケゲコゴサザシジスズセゼソゾタダチヂツヅテデトドハバヒビフブヘベホボワヷヰヸヱヹヲヺヽヾ'],
 	['\u309a', 'はぱひぴふぷへぺほぽハパヒピフプヘペホポ'],

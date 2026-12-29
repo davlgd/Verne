@@ -250,6 +250,10 @@ fn summary_html(html string) string {
 			i++
 			continue
 		}
+		if i + 4 <= html.len && html[i..i + 4] == '<!--' {
+			i = html.index_after('-->', i + 4) or { return html }
+			continue
+		}
 		mut end := i + 1
 		for end < html.len && html[end] !in [` `, `>`, `<`, `\n`] {
 			end++
