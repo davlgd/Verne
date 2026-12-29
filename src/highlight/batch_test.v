@@ -118,7 +118,7 @@ fn aged_dir(path string) ! {
 
 fn test_batch_removes_only_old_leftovers() {
 	old := os.join_path(test_work_dir, '12-345')
-	foreign := os.join_path(test_work_dir, 'notes')
+	foreign := os.join_path(test_work_dir, 'my-notes')
 	recent := os.join_path(test_work_dir, '12-346')
 	aged_dir(old)!
 	aged_dir(foreign)!

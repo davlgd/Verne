@@ -9,9 +9,10 @@
 //           images, autolinks (<http://...>), hard line breaks ("  \n"),
 //           HTML pass-through (when allow_html=true)
 //
-// Output is a string of HTML. Code fences emit `<pre><code class="language-X">…</code></pre>`
-// without applying syntax highlighting; the highlight module post-processes
-// the produced HTML if the caller wants colored output.
+// Output is a string of HTML. By default each code fence is highlighted at
+// once through the highlight module. With `Options.batch` set, fences are only
+// queued and the output holds marks: it is incomplete until the caller has
+// passed it to `highlight.fill`.
 //
 // Limits:
 //   - no setext headings (=== / ---)

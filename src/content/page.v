@@ -49,7 +49,8 @@ pub mut:
 // renders the body to HTML, and returns the populated Page. Its code blocks are
 // queued in `batch`: `body_html` is complete once `highlight.fill` has run on it.
 pub fn load_page(root string, abs_path string, section string, frontmatter_date_keys []string, base_url string, batch &highlight.Batch) !&Page {
-	raw := os.read_file(abs_path)!
+	// Every field, the table of contents and the llms output derive from this.
+	raw := os.read_file(abs_path)!.replace('\x00', '\uFFFD')
 	doc := frontmatter.parse(raw) or { return error('${abs_path}: ${err}') }
 	mut p := &Page{
 		section:     section
@@ -117,8 +118,6 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 			p.last_mod = t
 		}
 	}
-	// The table of contents, plain text and llms output read the source too.
-	p.body_md = p.body_md.replace('\x00', '\uFFFD')
 	p.body_html = mdrender.render(p.body_md, mdrender.Options{ batch: batch })
 	p.base_url_abs = base_url
 	p.toc = mdrender.table_of_contents(p.body_md)
