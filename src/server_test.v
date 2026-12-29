@@ -93,7 +93,7 @@ fn test_build_args_repeat_the_server_command_line() {
 		'-u',
 		'http://x/',
 	]
-	assert build_args(ServerOptions{ config_file: 'a.yaml' }, '/out') == [
+	assert build_args(ServerOptions{ config_file: 'a.yaml', output_dir: 'dist' }, '/out') == [
 		'build',
 		'-o',
 		'/out',
@@ -138,8 +138,15 @@ fn test_rebuild_swaps_in_a_good_build_and_keeps_the_last_one_on_failure() {
 	assert failure == 'template: boom'
 	assert os.read_file(page)! == 'new'
 
-	killed := fake_verne(root, 'exit 3')
-	rebuild(killed, ServerOptions{}, cfg) or { failure = err.msg() }
+	silent := fake_verne(root, 'exit 3')
+	rebuild(silent, ServerOptions{}, cfg) or { failure = err.msg() }
 	assert failure == 'the build exited with code 3'
+	assert os.read_file(page)! == 'new'
+
+	// A build killed halfway leaves a partial staging directory behind.
+	killed := fake_verne(root, 'mkdir -p "$3" && printf half > "$3/index.html"; kill -9 $$')
+	failure = ''
+	rebuild(killed, ServerOptions{}, cfg) or { failure = err.msg() }
+	assert failure != ''
 	assert os.read_file(page)! == 'new'
 }
