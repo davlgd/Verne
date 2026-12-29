@@ -27,6 +27,9 @@ pub struct Options {
 pub:
 	allow_html bool = true
 	base_url   string
+	// When set, code blocks are queued here and the output holds marks for
+	// `highlight.fill` to replace; otherwise each one is highlighted at once.
+	batch &highlight.Batch = unsafe { nil }
 }
 
 // render converts a CommonMark source into HTML, honouring the supplied
@@ -297,7 +300,10 @@ fn (mut r Renderer) fence(lines []string, start int) int {
 	r.out.write_string('<span class="code-lang">')
 	r.out.write_string(escape_html(if lang != '' { lang } else { 'text' }))
 	r.out.write_string('</span><button class="code-copy mono" type="button" aria-label="Copy code">copy</button></div>')
-	if lang != '' {
+	if lang != '' && r.opts.batch != unsafe { nil } {
+		mut batch := r.opts.batch
+		r.out.write_string(batch.add(code, lang))
+	} else if lang != '' {
 		r.out.write_string(highlight.run(code, lang, highlight.Options{}) or {
 			fallback_code_block(code, lang)
 		})

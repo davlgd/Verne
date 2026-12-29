@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Builds of sites with many code blocks are much faster: one `chroma`
+  process now highlights all the blocks of a language instead of one
+  process per block. The HTML is unchanged.
+
 ### Fixed
 
 - Verne builds again with current V (0.5.3 a79faa6). V no longer searches
