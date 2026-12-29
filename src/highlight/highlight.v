@@ -149,8 +149,8 @@ fn exec_argv(path string, args []string, stdin_data string) !(string, int) {
 		p.stdin_write(stdin_data)
 	}
 	os.fd_close(p.stdio_fd[0])
-	// p.close() closes every descriptor still set. By then this number may
-	// belong to a connection the dev server just accepted on another thread.
+	// p.close() closes every descriptor still set. By then another thread may
+	// have been given this number again, and would lose its own descriptor.
 	p.stdio_fd[0] = -1
 	out := p.stdout_slurp()
 	p.wait()
