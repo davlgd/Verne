@@ -3,15 +3,10 @@
 // queries on demand via `obj.get(field)`. No upfront map clone.
 module content
 
-import time
 import meta
 import template
 import yaml
 import config
-
-fn rfc3339_no_ms(t time.Time) string {
-	return '${t.year:04d}-${t.month:02d}-${t.day:02d}T${t.hour:02d}:${t.minute:02d}:${t.second:02d}Z'
-}
 
 // as_template_object exposes the site to templates as a lazy `Object`,
 // resolving fields like `site.title` or `site.posts` on access.
@@ -667,8 +662,10 @@ fn jsonld_post(p &Page, s &Site) string {
 	o['headline'] = template.Value(p.title)
 	o['description'] = template.Value(p.description)
 	if p.has_date() {
-		o['datePublished'] = template.Value(rfc3339_no_ms(p.date))
-		o['dateModified'] = template.Value(rfc3339_no_ms(p.last_mod))
+		o['datePublished'] = template.Value(template.format_date(p.date, template.rfc3339))
+	}
+	if p.has_last_mod() {
+		o['dateModified'] = template.Value(template.format_date(p.last_mod, template.rfc3339))
 	}
 	o['author'] = template.Value(jsonld_author_object(s))
 	o['publisher'] = template.Value(jsonld_publisher_object(s))

@@ -45,8 +45,14 @@ pub mut:
 	chapter_no      string // hierarchical number from cfg.summary, empty if not in summary
 }
 
-fn (p &Page) has_date() bool {
+// has_date reports whether the page sets a publication date.
+pub fn (p &Page) has_date() bool {
 	return p.date.month > 0
+}
+
+// has_last_mod reports whether the page sets a modification or publication date.
+pub fn (p &Page) has_last_mod() bool {
+	return p.last_mod.month > 0
 }
 
 // load_page reads a Markdown file from disk, parses its YAML frontmatter,
@@ -108,8 +114,14 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 			else {}
 		}
 	}
-	p.date = page_date(doc.meta, frontmatter_date_keys) or { return error('${abs_path}: ${err}') }
-	p.last_mod = p.date
+	mut date_keys := frontmatter_date_keys.clone()
+	date_keys << 'date'
+	p.date = first_date(doc.meta, date_keys) or { return error('${abs_path}: ${err}') }
+	p.last_mod = first_date(doc.meta, ['lastmod']) or { return error('${abs_path}: ${err}') }
+	// A `lastmod` without a time is midnight, which can precede the publication.
+	if !p.has_last_mod() || (p.has_date() && p.last_mod.unix() < p.date.unix()) {
+		p.last_mod = p.date
+	}
 	p.body_html = mdrender.render(p.body_md, mdrender.Options{ batch: batch })
 	p.base_url_abs = base_url
 	p.toc = mdrender.table_of_contents(p.body_md)
@@ -121,12 +133,10 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 	return p
 }
 
-// page_date returns the date of a page: the first of `keys`, then `date`, to
-// hold a value. A page that sets none of them has the zero time.
-fn page_date(meta map[string]yaml.Value, keys []string) !time.Time {
-	mut candidates := keys.clone()
-	candidates << 'date'
-	for key in candidates {
+// first_date returns the date held by the first of `keys` that has a value, or
+// the zero time when none has one.
+fn first_date(meta map[string]yaml.Value, keys []string) !time.Time {
+	for key in keys {
 		v := meta[key] or { continue }
 		text := scalar_text(v) or { return error('`${key}` must be a date, such as 2026-04-12') }
 		if text == '' {

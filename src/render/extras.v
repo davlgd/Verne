@@ -15,7 +15,7 @@ const sitemap_template = '<?xml version="1.0" encoding="utf-8" standalone="yes"?
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 {% for u in urls %}<url>
   <loc>{{ u.loc }}</loc>
-{% if u.has_lastmod %}  <lastmod>{{ u.lastmod }}</lastmod>
+{% if u.lastmod %}  <lastmod>{{ u.lastmod }}</lastmod>
 {% endif %}</url>
 {% endfor %}</urlset>
 '
@@ -34,13 +34,13 @@ const rss_template = '<?xml version="1.0" encoding="utf-8" standalone="yes"?>
     <description>{{ description }}</description>
     <generator>Verne</generator>
     <language>{{ lang }}</language>
-    <lastBuildDate>{{ build_date }}</lastBuildDate>
-    <atom:link href="{{ feed }}" rel="self" type="application/rss+xml" />
+{% if build_date %}    <lastBuildDate>{{ build_date }}</lastBuildDate>
+{% endif %}    <atom:link href="{{ feed }}" rel="self" type="application/rss+xml" />
 {% for it in items %}    <item>
       <title>{{ it.title }}</title>
       <link>{{ it.link }}</link>
-      <pubDate>{{ it.pubdate }}</pubDate>
-      <guid>{{ it.guid }}</guid>
+{% if it.pubdate %}      <pubDate>{{ it.pubdate }}</pubDate>
+{% endif %}      <guid>{{ it.guid }}</guid>
       <description>{{ it.description }}</description>
     </item>
 {% endfor %}  </channel>
@@ -61,42 +61,24 @@ fn (mut r Renderer) write_sitemap() ! {
 	for p in r.site.pages {
 		mut m := map[string]template.Value{}
 		m['loc'] = template.Value(encode_non_ascii(p.permalink))
-		has_lm := p.date.unix() > 0
-		m['has_lastmod'] = template.Value(has_lm)
-		if has_lm {
-			m['lastmod'] = template.Value(rfc3339_secs(p.last_mod))
-		} else {
-			m['lastmod'] = template.Value('')
-		}
+		m['lastmod'] = template.Value(template.format_date(p.last_mod, template.rfc3339))
 		urls << template.Value(m)
 	}
 	for tax_name, buckets in r.site.taxonomies {
 		if buckets.len == 0 {
 			continue
 		}
-		mut all_latest := i64(0)
+		mut all_pages := []&content.Page{}
 		for term, term_pages in buckets {
-			slug := template.slugify(term)
-			mut latest := i64(0)
-			for tp in term_pages {
-				d := tp.date.unix()
-				if d > latest {
-					latest = d
-				}
-			}
-			if latest > all_latest {
-				all_latest = latest
-			}
+			all_pages << term_pages
 			mut m := map[string]template.Value{}
-			m['loc'] = template.Value(encode_non_ascii(r.cfg.base_url.trim_right('/') + '/${tax_name}/${slug}/'))
-			m['has_lastmod'] = template.Value(latest > 0)
-			m['lastmod'] = template.Value(rfc3339_secs(time.unix(latest)))
+			m['loc'] = template.Value(encode_non_ascii(r.cfg.base_url.trim_right('/') + '/${tax_name}/${template.slugify(term)}/'))
+			m['lastmod'] = template.Value(template.format_date(latest_change(term_pages), template.rfc3339))
 			urls << template.Value(m)
 		}
 		mut m := map[string]template.Value{}
 		m['loc'] = template.Value(encode_non_ascii(r.cfg.base_url.trim_right('/') + '/${tax_name}/'))
-		m['has_lastmod'] = template.Value(all_latest > 0)
-		m['lastmod'] = template.Value(rfc3339_secs(time.unix(all_latest)))
+		m['lastmod'] = template.Value(template.format_date(latest_change(all_pages), template.rfc3339))
 		urls << template.Value(m)
 	}
 	mut ctx := map[string]template.Value{}
@@ -157,16 +139,13 @@ fn (mut r Renderer) write_taxonomy_rss() ! {
 	mut tag_pages := []&content.Page{}
 	for term in keys {
 		term_pages := unsafe { tax_buckets[term] }
-		mut latest := i64(0)
+		mut page := r.synth_term_page(term, term_pages)
 		for tp in term_pages {
-			d := tp.date.unix()
-			if d > latest {
-				latest = d
+			if tp.has_date() && (!page.has_date() || tp.date.unix() > page.date.unix()) {
+				page.date = tp.date
 			}
 		}
-		mut page := r.synth_term_page(term, term_pages)
-		page.date = time.unix(latest)
-		page.last_mod = page.date
+		page.last_mod = latest_change(term_pages)
 		tag_pages << page
 	}
 	tag_pages.sort_with_compare(fn (a &&content.Page, b &&content.Page) int {
@@ -207,26 +186,33 @@ fn (mut r Renderer) write_one_rss(pages []&content.Page, suppress_desc bool, cha
 		m['link'] = template.Value(encode_non_ascii(p.permalink))
 		// Feed readers know an entry by its guid: keep it as it always was.
 		m['guid'] = template.Value(p.permalink)
-		m['pubdate'] = template.Value(format_rfc1123(p.date))
+		m['pubdate'] = template.Value(template.format_date(p.date, template.rfc1123))
 		desc := if suppress_desc { '' } else { rss_summary(p) }
 		m['description'] = template.Value(desc)
 		items << template.Value(m)
 	}
-	mut latest := time.now()
-	if sorted.len > 0 {
-		latest = sorted[0].date
-	}
-	build_date := format_rfc1123(latest)
 	mut data := map[string]template.Value{}
 	data['title'] = template.Value(channel_title)
 	data['link'] = template.Value(encode_non_ascii(link))
 	data['description'] = template.Value(channel_desc)
 	data['feed'] = template.Value(encode_non_ascii(feed_url))
 	data['lang'] = template.Value(r.cfg.locale)
-	data['build_date'] = template.Value(build_date)
+	data['build_date'] = template.Value(template.format_date(latest_change(sorted[..items.len]), template.rfc1123))
 	data['items'] = template.Value(items)
 	body := r.engine.render(rss_template, data)!
 	os.write_file(out_path, body)!
+}
+
+// latest_change returns the most recent modification date of `pages`, or the zero
+// time when none has one.
+fn latest_change(pages []&content.Page) time.Time {
+	mut latest := time.Time{}
+	for p in pages {
+		if p.has_last_mod() && (latest.month == 0 || p.last_mod.unix() > latest.unix()) {
+			latest = p.last_mod
+		}
+	}
+	return latest
 }
 
 fn rss_summary(p &content.Page) string {
@@ -314,32 +300,6 @@ fn encode_non_ascii(url string) string {
 		}
 	}
 	return out.str()
-}
-
-fn rfc3339_secs(t time.Time) string {
-	return '${t.year:04d}-${t.month:02d}-${t.day:02d}T${t.hour:02d}:${t.minute:02d}:${t.second:02d}Z'
-}
-
-fn format_rfc1123(t time.Time) string {
-	day := day_short_name((t.day_of_week() - 1 + 7) % 7)
-	month := month_short_name(t.month - 1)
-	return '${day}, ${t.day:02d} ${month} ${t.year} ${t.hour:02d}:${t.minute:02d}:${t.second:02d} +0000'
-}
-
-fn day_short_name(i int) string {
-	names := ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-	if i < 0 || i >= names.len {
-		return 'Mon'
-	}
-	return names[i]
-}
-
-fn month_short_name(i int) string {
-	names := ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-	if i < 0 || i >= names.len {
-		return 'Jan'
-	}
-	return names[i]
 }
 
 fn term_title(term string) string {

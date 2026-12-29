@@ -297,35 +297,35 @@ fn test_build_site_replaces_nul_everywhere() {
 	}
 }
 
-fn test_page_date_reads_the_first_key_set() {
+fn test_first_date_reads_the_first_key_set() {
 	meta := {
 		'published': yaml.Value('2026-04-12')
 		'date':      yaml.Value('2020-01-01')
 		'empty':     yaml.Value('')
 	}
-	assert page_date(meta, ['empty', 'published'])!.ymmdd() == '2026-04-12'
-	assert page_date(meta, [])!.year == 2020
-	assert page_date(map[string]yaml.Value{}, ['published'])!.month == 0
+	assert first_date(meta, ['empty', 'published', 'date'])!.ymmdd() == '2026-04-12'
+	assert first_date(meta, ['date'])!.year == 2020
+	assert first_date(map[string]yaml.Value{}, ['date'])!.month == 0
 }
 
-fn test_page_date_accepts_dates_and_timestamps() {
+fn test_first_date_accepts_dates_and_timestamps() {
 	for text in ['2026-04-12', '2026-04-12T10:00:00Z', '2026-04-12T10:00:00+02:00',
 		'2026-04-12 10:00:00'] {
-		d := page_date({
+		d := first_date({
 			'date': yaml.Value(text)
-		}, [])!
+		}, ['date'])!
 		assert d.ymmdd() == '2026-04-12', text
 	}
 }
 
-fn test_page_date_refuses_what_it_cannot_read() {
+fn test_first_date_refuses_what_it_cannot_read() {
 	for value in [yaml.Value('02/01/2026'), yaml.Value('2026-13-45'), yaml.Value('2026-02-30'),
 		yaml.Value('2026-02-30T10:00:00Z'), yaml.Value('2026-04-12T25:00:00Z'),
 		yaml.Value('2026-04-12 10:00'), yaml.Value('soon'), yaml.Value(i64(2026)), yaml.Value(true),
 		yaml.Value([yaml.Value('2026-04-12')])] {
-		page_date({
+		first_date({
 			'date': value
-		}, []) or {
+		}, ['date']) or {
 			assert err.msg().contains('`date'), err.msg()
 			continue
 		}
@@ -447,8 +447,10 @@ fn test_jsonld_leaves_out_missing_dates() {
 	}
 	assert !build_jsonld(post, &Site{}).contains('"date')
 	post.date = time.new(year: 2026, month: 1, day: 2)
-	post.last_mod = post.date
-	assert build_jsonld(post, &Site{}).contains('"datePublished":"2026-01-02T')
+	post.last_mod = time.parse_iso8601('2026-03-04T01:00:00+02:00')!
+	jsonld := build_jsonld(post, &Site{})
+	assert jsonld.contains('"datePublished":"2026-01-02T00:00:00Z"'), jsonld
+	assert jsonld.contains('"dateModified":"2026-03-03T23:00:00Z"'), jsonld
 }
 
 fn test_a_dated_permalink_needs_a_date() {

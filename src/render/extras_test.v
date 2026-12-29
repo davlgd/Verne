@@ -149,6 +149,141 @@ fn test_tag_links_pages_feeds_and_sitemap_agree() {
 	assert false, 'accepted an invalid date'
 }
 
+fn test_feeds_and_sitemap_dates() {
+	root := os.join_path(os.temp_dir(), 'verne-dates-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	read := fn [root] (path string) string {
+		return os.read_file(os.join_path(root, 'public', path)) or { panic(err) }
+	}
+	// Tag `a` has its last publication and its last change on two pages.
+	write_site(root, {
+		'changed': 'date: 2026-01-01\nlastmod: 2026-03-04T01:00:00+02:00\ntags:\n  - a\n'
+		'offset':  'date: 2026-01-02T01:30:00+02:00\ntags:\n  - a\n'
+		'undated': 'lastmod: 2026-02-01 08:00:00\n'
+		'sameday': 'date: 2025-04-12T10:00:00Z\nlastmod: 2025-04-12\n'
+		'without': 'tags:\n  - b\n'
+		'old':     'date: 1965-03-04\ntags:\n  - c\n'
+	})
+	build(root, 'https://example.com/')!
+
+	sitemap := read('sitemap.xml')
+	for path, want in {
+		'posts/changed': '2026-03-03T23:00:00Z'
+		'posts/offset':  '2026-01-01T23:30:00Z'
+		'posts/undated': '2026-02-01T08:00:00Z'
+		'posts/sameday': '2025-04-12T10:00:00Z'
+		'posts/without': ''
+		'posts/old':     '1965-03-04T00:00:00Z'
+		'tags/c':        '1965-03-04T00:00:00Z'
+		'tags/a':        '2026-03-03T23:00:00Z'
+		'tags/b':        ''
+		'tags':          '2026-03-03T23:00:00Z'
+	} {
+		entry := sitemap.all_after('/${path}/</loc>').all_before('</url>').trim_space()
+		assert entry == if want == '' { '' } else { '<lastmod>${want}</lastmod>' }, path
+	}
+	for path, count in {
+		'index.xml':       4
+		'posts/index.xml': 4
+		'tags/index.xml':  2
+	} {
+		feed := read(path)
+		assert feed.count('<pubDate>') == count, feed
+		assert feed.contains('<pubDate>Thu, 04 Mar 1965 00:00:00 +0000</pubDate>'), feed
+		assert feed.contains('<pubDate>Thu, 01 Jan 2026 23:30:00 +0000</pubDate>'), feed
+		assert feed.contains('<lastBuildDate>Tue, 03 Mar 2026 23:00:00 +0000</lastBuildDate>'), feed
+	}
+	assert !read('tags/b/index.xml').contains('Date>')
+
+	write_site(root, {
+		'bad': 'lastmod: soon\n'
+	})
+	content.build_site(config.Config{ root: root }) or {
+		assert err.msg().contains('bad.md') && err.msg().contains('`lastmod: soon`'), err.msg()
+		return
+	}
+	assert false, 'accepted an invalid lastmod'
+}
+
+fn test_a_feed_only_describes_the_pages_it_lists() {
+	root := os.join_path(os.temp_dir(), 'verne-feed-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	// `offset` was published before `last`, although its hour is later as written.
+	mut posts := {
+		'old':    'date: 2025-01-01\nlastmod: 2026-12-01\n'
+		'offset': 'date: 2026-01-20T01:30:00+02:00\n'
+		'last':   'date: 2026-01-20\n'
+	}
+	for day in 10 .. 28 {
+		posts['p${day}'] = 'date: 2025-12-${day}\n'
+	}
+	write_site(root, posts)
+	build(root, 'https://example.com/')!
+	feed := os.read_file(os.join_path(root, 'public', 'index.xml'))!
+	assert feed.count('<item>') == 20 && !feed.contains('/posts/old/')
+	assert feed.contains('<lastBuildDate>Tue, 20 Jan 2026 00:00:00 +0000</lastBuildDate>'), feed
+	last := feed.index('<link>https://example.com/posts/last/') or { panic('no last') }
+	offset := feed.index('<link>https://example.com/posts/offset/') or { panic('no offset') }
+	assert last < offset
+}
+
+fn test_date_aliases_come_before_date() {
+	root := os.join_path(os.temp_dir(), 'verne-aliases-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	write_site(root, {
+		'both': 'date: 2020-01-01\npubDatetime: 2026-04-12\n'
+		'date': 'date: 2025-01-01\n'
+	})
+	site := content.build_site(config.Config{
+		root:            root
+		frontmatter_map: {
+			'date': ['pubDatetime']
+		}
+	})!
+	for title, want in {
+		'both': '2026-04-12'
+		'date': '2025-01-01'
+	} {
+		assert site.pages.filter(it.title == title)[0].date.ymmdd() == want, title
+	}
+}
+
+fn test_offsets_only_move_the_dates_that_programs_read() {
+	root := os.join_path(os.temp_dir(), 'verne-offset-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	write_site(root, {
+		'p': 'date: 2026-01-02T01:30:00+02:00\nlastmod: 2026-02-03\n'
+		'q': 'lastmod: 2026-02-03\n'
+	})
+	theme := os.join_path(root, 'themes', 't', 'templates', '_default')
+	os.write_file(os.join_path(theme, 'single.html'), '{{ page.date | format_date("Jan 2") }}|{{ page.lastmod | format_date("Jan 2") }}|{{ page.jsonld | safe }}')!
+	build(root, 'https://example.com/')!
+	read := fn [root] (name string) string {
+		return os.read_file(os.join_path(root, 'public', 'posts', name, 'index.html')) or { '' }
+	}
+	assert read('p').starts_with('Jan 2|Feb 3|'), read('p')
+	assert read('p').contains('"datePublished":"2026-01-01T23:30:00Z"')
+	assert !read('q').contains('datePublished')
+	assert read('q').contains('"dateModified":"2026-02-03T00:00:00Z"'), read('q')
+
+	os.rm(os.join_path(root, 'content', 'posts', 'q.md'))!
+	site := content.build_site(config.Config{
+		root:       root
+		permalinks: {
+			'posts': '/:year/:month/:day/:slug/'
+		}
+	})!
+	assert site.pages.any(it.rel_permalink == '/2026/01/02/p/')
+}
+
 fn test_build_site_applies_date_and_tag_rules() {
 	root := os.join_path(os.temp_dir(), 'verne-rules-${os.getpid()}')
 	defer {

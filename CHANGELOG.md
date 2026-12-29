@@ -43,6 +43,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The `lastmod` key of a page is now read, for the sitemap, the feeds, the
+  JSON-LD and `page.lastmod`, which always repeated `date`. The build stops
+  when it is not a valid date (#24).
+- A page without a date no longer gets a `<pubDate>` of year 0 in the feeds,
+  nor a tag without dated pages one of 1970: the element is left out, as is
+  `<lastBuildDate>` when no page listed in the feed has a `date` or a
+  `lastmod` (#15).
+- A date with an offset (`2026-01-02T10:00:00+02:00`) is converted to UTC in
+  the sitemap, the feeds, the JSON-LD and the layouts of `format_date` that
+  print a zone. Its local time used to be given as UTC (#25).
 - A page without a date no longer aborts the build when its theme prints a
   month name. `format_date` returns an empty string for it, `{% if
   page.date %}` is false, and it no longer counts in the heatmap or in the
