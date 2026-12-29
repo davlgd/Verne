@@ -4,7 +4,7 @@ import os
 import time
 
 const site_root = os.join_path(os.temp_dir(), 'verne-batch-${os.getpid()}')
-const work_dir = os.join_path(site_root, work_path)
+const test_work_dir = os.join_path(site_root, work_path)
 
 fn testsuite_end() {
 	os.rmdir_all(site_root) or {}
@@ -58,12 +58,12 @@ fn test_run_files_highlights_a_group_without_falling_back() {
 	for code in codes {
 		batch.add(code, 'bash')
 	}
-	parts := batch.run_files([0, 1, 2], 'bash', Options{}, work_dir)!
+	parts := batch.run_files([0, 1, 2], 'bash', Options{}, test_work_dir)!
 	assert parts.len == codes.len
 	for i, code in codes {
 		assert decorate(parts[i], 'bash') == run(code, 'bash', Options{})!
 	}
-	assert os.ls(work_dir)! == [], 'the files must be removed'
+	assert os.ls(test_work_dir)! == [], 'the files must be removed'
 }
 
 fn test_batch_keeps_the_order_past_one_process() {
@@ -117,9 +117,9 @@ fn aged_dir(path string) ! {
 }
 
 fn test_batch_removes_only_old_leftovers() {
-	old := os.join_path(work_dir, '12-345')
-	foreign := os.join_path(work_dir, 'notes')
-	recent := os.join_path(work_dir, '12-346')
+	old := os.join_path(test_work_dir, '12-345')
+	foreign := os.join_path(test_work_dir, 'notes')
+	recent := os.join_path(test_work_dir, '12-346')
 	aged_dir(old)!
 	aged_dir(foreign)!
 	os.mkdir_all(recent)!
