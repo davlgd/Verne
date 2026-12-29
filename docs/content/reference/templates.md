@@ -217,8 +217,14 @@ site.stats                  {total_posts, total_words, avg_words, avg_read,
                              total_read, since_year, uptime_years,
                              last_post_date}
 site.projects               []{name, desc, tag, stars, status, year, url}
-                                    (fetched from GitHub at build time)
-site.projects_error         string  (build-time fetch error, "" on success)
+                                    (fetched from GitHub at build time, most
+                                    recent push first; chosen among the 100
+                                    repositories pushed most recently, without
+                                    forks, those with no description, and those
+                                    without the `params.projectsTopic` topic
+                                    when it is set)
+site.projects_error         string  (why site.projects is empty, "" when the
+                                    request or its last saved answer worked)
 site.heatmap                []{year, month, count, key, level}  (flat)
 site.heatmap_years          []{year, cells: [{year, month, count, key,
                                               level, empty}; 12]}

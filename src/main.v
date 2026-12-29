@@ -357,7 +357,7 @@ fn cmd_build(args []string) ! {
 	}
 	out := if cfg.output_dir != '' { cfg.output_dir } else { os.join_path(cfg.root, 'public') }
 	render.assert_output_under_root(out, cfg.root)!
-	site := content.build_site(cfg)!
+	site := load_site(cfg)!
 	mut renderer := render.new(cfg, site)!
 	count := renderer.build()!
 	dur := time.now() - t_start
@@ -1653,9 +1653,24 @@ fn resolve_server_cfg(opts ServerOptions) !config.Config {
 	return cfg
 }
 
+const warning_prefix = 'verne: warning: '
+
+fn load_site(cfg config.Config) !&content.Site {
+	site := content.build_site(cfg)!
+	for warning in site.warnings {
+		eprintln(warning_line(warning))
+	}
+	return site
+}
+
+// warning_line puts a warning on one line: split_output knows it by its start.
+fn warning_line(warning string) string {
+	return warning_prefix + warning.split_into_lines().map(it.trim_space()).join(' ')
+}
+
 // build_once renders the whole site and returns the page count.
 fn build_once(cfg config.Config) !int {
-	site := content.build_site(cfg)!
+	site := load_site(cfg)!
 	mut renderer := render.new(cfg, site)!
 	return renderer.build()!
 }
@@ -1693,8 +1708,11 @@ fn rebuild(exe string, opts ServerOptions, cfg config.Config) ! {
 	mut cmd := [exe]
 	cmd << build_args(opts, staging)
 	res := os.exec(cmd)
+	warnings, reason := split_output(res.output)
+	for warning in warnings {
+		eprintln(warning)
+	}
 	if res.exit_code != 0 {
-		reason := res.output.trim_space().trim_string_left('verne: ')
 		return error(if reason != '' {
 			reason
 		} else {
@@ -1723,6 +1741,14 @@ fn rebuild(exe string, opts ServerOptions, cfg config.Config) ! {
 		return error('cannot move ${staging} to ${cfg.output_dir}: ${err}')
 	}
 	os.rmdir_all(previous) or {}
+}
+
+// split_output separates the warnings of a build from the rest of what it printed,
+// which is the reason of the failure when it failed.
+fn split_output(output string) ([]string, string) {
+	lines := output.split_into_lines()
+	rest := lines.filter(!it.starts_with(warning_prefix)).join('\n')
+	return lines.filter(it.starts_with(warning_prefix)), rest.trim_space().trim_string_left('verne: ')
 }
 
 // watch_loop rebuilds the site whenever a watched source file changes, then

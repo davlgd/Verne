@@ -57,9 +57,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kept as text, as are `E`, `E30` or `3E`, which used to be decimals.
 - A number other than 1 at the start of a line no longer cuts a paragraph
   to open a list, as in CommonMark.
+- `site.projects` is sorted by last push instead of last update, and is
+  chosen among the 100 repositories pushed most recently, forks included,
+  even when some of them are then left out. The order and the content of a
+  projects page may change (#43).
 
 ### Fixed
 
+- A GitHub request that fails, or whose answer cannot be used, no longer
+  empties `site.projects`: the build uses the last good answer saved in
+  `.cache/`, whatever its age, and prints a warning. It also warns when
+  there is none (#28).
+- The cache of remote requests is now under the site root instead of the
+  current directory: `verne build DIR` finds it and `verne clean --all`
+  removes it (#28).
+- A GitHub repository without a description is now left out of
+  `site.projects`, as intended: it used to be listed with `null` as its
+  description. One without a language no longer has `null` as its tag.
 - Texts that look like a number or a boolean are kept as written: `title:
   2026`, `locale: no` or a tag `1.10` used to be empty or altered. A decimal
   in `params` keeps its fraction in templates. A boolean in `params` stays a

@@ -329,7 +329,7 @@ fn test_pages_never_overwrite_each_other() {
 				'flat':  '/:slug/'
 				'flat2': '/:filename/'
 				'flat3': '/:contentbasename/'
-				'bare':  'x/:slug'
+				'bare':  'x//:slug'
 				'bare2': 'tags/:slug'
 			}
 			taxonomies: {
