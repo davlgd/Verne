@@ -287,7 +287,7 @@ fn file_to_template_object(p &Page) template.Object {
 		}
 	}
 	return template.Object{
-		name:   'file'
+		name:   'page.file'
 		getter: getter
 	}
 }
@@ -339,7 +339,7 @@ fn stats_to_object(s PostsStats) template.Object {
 		}
 	}
 	return template.Object{
-		name:   'stats'
+		name:   'site.stats'
 		getter: getter
 	}
 }

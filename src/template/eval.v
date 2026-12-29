@@ -48,7 +48,9 @@ fn (mut e Engine) eval_node(n Node, scope &Scope, mut out strings.Builder) ! {
 		}
 		OutputNode {
 			v := e.eval_expr(n.expr, scope) or {
-				return error('${err.msg()} (at ${n.line}:${n.col})')
+				// The position of the name at fault is more precise than this one.
+				at := if err.msg().contains(' (at ') { '' } else { ' (at ${n.line}:${n.col})' }
+				return error(err.msg() + at)
 			}
 			out.write_string(render_value(v))
 		}
@@ -160,8 +162,8 @@ fn (mut e Engine) eval_shortcode(n ShortcodeNode, scope &Scope, mut out strings.
 	child.vars['body'] = Value(SafeString{
 		value: body_str
 	})
-	sub_nodes := parse(src)!
-	e.eval_body(sub_nodes, child, mut sub)!
+	sub_nodes := parse(src) or { return error('parse "${tpl_name}": ${err}') }
+	e.eval_body(sub_nodes, child, mut sub) or { return error('eval "${tpl_name}": ${err}') }
 	out.write_string(sub.str())
 }
 
@@ -186,14 +188,12 @@ fn (mut e Engine) eval_expr(ex Expr, scope &Scope) !Value {
 		}
 		FieldAccess {
 			base := e.eval_expr(*ex.base, scope)!
-			return access_field(base, ex.field) or {
-				return error('field "${ex.field}" not found on ${type_name(base)}')
-			}
+			return access_field(base, ex.field) or { return error('${err} (at ${ex.line}:${ex.col})') }
 		}
 		IndexAccess {
 			base := e.eval_expr(*ex.base, scope)!
 			idx := e.eval_expr(*ex.idx, scope)!
-			return access_index(base, idx)!
+			return access_index(base, idx) or { return error('${err} (at ${ex.line}:${ex.col})') }
 		}
 		FuncCall {
 			mut args := []Value{cap: ex.args.len}
@@ -278,7 +278,12 @@ fn (mut e Engine) eval_is(ex IsTest, scope &Scope) !bool {
 			return v !is NoneValue
 		}
 		'none' {
-			v := e.eval_expr(*ex.value, scope) or { return true }
+			// Any other error, such as an unknown field, stops the build.
+			v := if ex.value is VarRef {
+				scope.lookup(ex.value.name) or { return true }
+			} else {
+				e.eval_expr(*ex.value, scope)!
+			}
 			return v is NoneValue
 		}
 		'empty' {
@@ -307,14 +312,16 @@ fn (mut e Engine) eval_is(ex IsTest, scope &Scope) !bool {
 	}
 }
 
-// access_field returns Value or error when the base has no such field.
-// For maps and Objects we propagate the lookup; for scalars we error.
-fn access_field(base Value, name string) ?Value {
+// access_field resolves `base.name`. A key missing from a map gives none: maps
+// hold what the author wrote, but also `assets` and the entries of lists such as
+// `site.projects`, where a typo goes unnoticed. The fields of an object are known:
+// a missing one is a typo.
+fn access_field(base Value, name string) !Value {
 	return match base {
 		map[string]Value { base[name] or { none_value } }
-		Object { base.get(name) or { none_value } }
+		Object { base.get(name) or { return error('${base.name} has no field "${name}"') } }
 		NoneValue { none_value }
-		else { none }
+		else { error('field "${name}": a ${type_name(base)} has no fields') }
 	}
 }
 
@@ -337,9 +344,13 @@ fn access_index(base Value, idx Value) !Value {
 	}
 	if base is Object {
 		if idx is string {
-			return base.get(idx) or { none_value }
+			return access_field(base, idx)
 		}
 		return error('index: object requires string key, got ${type_name(idx)}')
+	}
+	// As for a field: what is under a missing key is missing too.
+	if base is NoneValue {
+		return none_value
 	}
 	return error('index: cannot index ${type_name(base)}')
 }

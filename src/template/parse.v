@@ -108,12 +108,16 @@ pub struct FieldAccess {
 pub:
 	base  &Expr
 	field string
+	line  int
+	col   int
 }
 
 pub struct IndexAccess {
 pub:
 	base &Expr
 	idx  &Expr
+	line int
+	col  int
 }
 
 pub struct FuncCall {
@@ -571,6 +575,8 @@ fn (mut p Parser) parse_postfix() !Expr {
 			left = Expr(FieldAccess{
 				base:  boxed_expr(left)
 				field: f.value
+				line:  f.line
+				col:   f.col
 			})
 			continue
 		}
@@ -581,6 +587,8 @@ fn (mut p Parser) parse_postfix() !Expr {
 			left = Expr(IndexAccess{
 				base: boxed_expr(left)
 				idx:  boxed_expr(idx)
+				line: t.line
+				col:  t.col
 			})
 			continue
 		}

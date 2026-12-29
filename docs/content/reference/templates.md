@@ -130,7 +130,7 @@ return a new value.
 | Test      | True when                                                                             |
 | --------- | ------------------------------------------------------------------------------------- |
 | `defined` | The variable exists in the context, even as `none`; a field exists and is not `none`. |
-| `none`    | The value is `none`, or cannot be resolved.                                           |
+| `none`    | The value is `none`, or the variable does not exist.                                  |
 | `empty`   | String "", empty list, empty map, `none`, or the date of a page without one.          |
 | `string`  | Value is a string.                                                                    |
 | `number`  | Value is an integer or a decimal.                                                     |
@@ -302,12 +302,16 @@ When a template fails, Verne reports the template name plus the
 in-source location of the offending node:
 
 ```
-render "_default/single.html": variable "page.taggs" is undefined (at 14:23)
+render "_default/single.html": page has no field "taggs" (at 14:23)
 ```
 
 Common error categories:
 
-- `variable "..." is undefined` — typo in `page.foo` or `site.foo`.
+- `variable "..." is undefined` — typo in the name of a variable.
+- `page has no field "..."` — typo in a field of `page`, `site`, `site.stats`,
+  `page.file`, `loop` or `now`. A key missing from a map such as
+  `page.params` is not an error: it gives `none`. Only `is defined` accepts an
+  unknown field.
 - `unknown filter` — typo in `| frmt_date`.
 - `unknown shortcode` — referenced shortcode is neither registered (V) nor
   found in `templates/shortcodes/`.

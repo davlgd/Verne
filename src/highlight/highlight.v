@@ -72,14 +72,15 @@ pub fn verify() VerifyResult {
 	}
 	res := exec_argv(path, ['--version'], '')
 	if res.code != 0 {
-		reason := [res.stderr, res.stdout].map(it.trim_space()).filter(it != '').join('\n')
+		reason := first_lines([res.stderr, res.stdout].map(it.trim_space()).filter(it != '').join('\n'))
+		end := if res.killed { 'signal ${res.code - 128}' } else { 'exit code ${res.code}' }
 		return VerifyResult{
 			found: true
 			path:  path
 			err:   if reason == '' {
-				'exit code ${res.code}'
+				end
 			} else {
-				'exit code ${res.code}: ${reason}'
+				'${end}: ${reason}'
 			}
 		}
 	}
@@ -89,6 +90,14 @@ pub fn verify() VerifyResult {
 		runnable: true
 		version:  res.stdout.trim_space()
 	}
+}
+
+// first_lines keeps what fits above the advice that ends an error message.
+fn first_lines(text string) string {
+	lines := text.split_into_lines()
+	whole := lines.join('\n')
+	short := lines#[..10].join('\n').limit(2000)
+	return if short.len < whole.len { short + '…' } else { whole }
 }
 
 // ensure_available is the preflight contract for any command whose output
@@ -153,7 +162,8 @@ fn decorate(chroma_html string, lang string) string {
 struct ProcessResult {
 	stdout string
 	stderr string
-	code   int
+	code   int // exit code, or 128 and the number of the signal
+	killed bool
 }
 
 // exec_argv spawns `path` with `args` (no shell), pipes `stdin_data` to its
@@ -179,12 +189,13 @@ fn exec_argv(path string, args []string, stdin_data string) ProcessResult {
 	stdout := p.stdout_slurp()
 	stderr := errors.wait()
 	p.wait()
-	code := p.code
+	code, killed := p.code, p.status == .aborted && p.code > 128
 	p.close()
 	return ProcessResult{
 		stdout: stdout
 		stderr: stderr
 		code:   code
+		killed: killed
 	}
 }
 

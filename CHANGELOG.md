@@ -62,6 +62,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kept as text, as are `E`, `E30` or `3E`, which used to be decimals.
 - A number other than 1 at the start of a line no longer cuts a paragraph
   to open a list, as in CommonMark.
+- An unknown field of `page`, `site`, `site.stats`, `page.file`, `loop` or
+  `now` stops the build, with its position: `{{ page.titel }}` used to print
+  nothing. Only `is defined` accepts one. Your own keys, in `page.params` and
+  `site.params`, can still be missing (#35).
+- `is none` no longer hides an error in what it tests, such as a field of a
+  text (`page.params.author.url` when `author` is a text) or of a variable
+  that does not exist: the build stops. It is still true for a variable that
+  does not exist (#35).
 - `site.projects` is sorted by last push instead of last update, and is
   chosen among the 100 repositories pushed most recently, forks included,
   even when some of them are then left out. The order and the content of a
@@ -104,7 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The text of an image no longer shows Markdown markers in `alt` and in its
   caption.
 - When `chroma` is found but does not run, the message gives its exit code
-  and what it printed, instead of only advising to install it again (#36).
+  or the signal that ended it, and the start of what it printed, instead of
+  only advising to install it again (#36).
 - A `chroma` that prints many errors no longer blocks the build for ever, and
   one that ends without reading its input no longer ends `verne` without a
   message.

@@ -113,6 +113,8 @@ fn test_condition_operators() {
 		CondCase{'m.a is defined', 'Y'},
 		CondCase{'m.gone is defined', 'N'},
 		CondCase{'m.gone is none', 'Y'},
+		CondCase{'m.gone["x"] is none', 'Y'},
+		CondCase{'m.gone[0] is none', 'Y'},
 		// These two operands fail to evaluate; the tests absorb the error.
 		CondCase{'missing is none', 'Y'},
 		CondCase{'i.field is defined', 'N'},
@@ -208,6 +210,31 @@ fn test_field_access_on_object() {
 		getter: getter
 	})
 	assert render('{{ page.title }}', ctx) == 'My Page'
+	assert render('{% if page.titel is defined %}yes{% else %}no{% endif %}', ctx) == 'no'
+	ctx['xs'] = Value([Value('a')])
+	ctx['m'] = Value({
+		'k': Value('v')
+	})
+	assert render('{{ m.other }}{{ m["other"] }}{{ m.other.deeper }}', ctx) == ''
+	mut e := new()
+	for src, want in {
+		'\n  {{ page.titel }}':                        'page has no field "titel" (at 2:11)'
+		'{% if page.titel %}{% endif %}':              'page has no field "titel" (at 1:12)'
+		'{% if page.title.url is none %}{% endif %}':  'a string has no fields (at 1:18)'
+		'{% if post.title is none %}{% endif %}':      'variable "post" is undefined (at 1:7)'
+		'{% if page.titel is none %}{% endif %}':      'page has no field "titel" (at 1:12)'
+		'{% if page.titel is not none %}{% endif %}':  'page has no field "titel" (at 1:12)'
+		'{{ page["titel"] }}':                         'page has no field "titel" (at 1:8)'
+		'{{ page.titel | default("x") }}':             'page has no field "titel" (at 1:9)'
+		'{% for x in xs %}{{ loop.idx }}{% endfor %}': 'loop has no field "idx" (at 1:26)'
+		'{{ page.title.length }}':                     'a string has no fields (at 1:15)'
+	} {
+		if got := e.render(src, ctx) {
+			assert false, '${src} gives ${got}'
+		} else {
+			assert err.msg().ends_with(want), err.msg()
+		}
+	}
 }
 
 fn test_comments_dropped() {
@@ -236,6 +263,7 @@ fn test_unknown_filter_errors() {
 		assert false, 'expected error for unknown filter'
 	} else {
 		assert err.msg().contains('nope'), err.msg()
+		assert err.msg().ends_with(' (at 1:1)'), err.msg()
 	}
 }
 
@@ -289,6 +317,28 @@ fn test_v_shortcode_wins_over_html_fallback() {
 	})
 	got := e.render('{% shortcode dup %}', map[string]Value{}) or { panic(err) }
 	assert got == 'V version', got
+}
+
+fn test_errors_of_a_shortcode_name_its_file() {
+	for src, want in {
+		'a\n\n{{ page.titel }}': 'eval "shortcodes/bad.html": page has no field "titel" (at 3:9)'
+		'{% if %}':              'parse "shortcodes/bad.html": '
+	} {
+		mut e := new()
+		e.partials['shortcodes/bad.html'] = src
+		e.render('{% shortcode bad %}', {
+			'page': Value(Object{
+				name:   'page'
+				getter: fn (_ string) ?Value {
+					return none
+				}
+			})
+		}) or {
+			assert err.msg().contains(want), err.msg()
+			continue
+		}
+		assert false, 'accepted ${src}'
+	}
 }
 
 fn test_unknown_shortcode_errors() {

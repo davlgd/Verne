@@ -20,6 +20,28 @@ fn test_template_adapter_site_exposes_basic_fields() {
 	assert template.to_string(code) == 'en-us', template.to_string(code)
 }
 
+fn test_objects_refuse_unknown_fields_and_know_the_empty_ones() {
+	mut site := &Site{}
+	page := &Page{
+		source_path: '/site/content/posts/a.md'
+	}
+	objects := {
+		'site':       site.as_template_object()
+		'page':       page.as_template_object()
+		'page.file':  file_to_template_object(page)
+		'site.stats': stats_to_object(site.posts_stats)
+	}
+	for name, object in objects {
+		assert object.name == name
+		assert object.get('nope') == none, name
+	}
+	// A page without neighbours still has the fields: `{% if page.prev_in_section %}`.
+	for field in ['prev_in_section', 'next_in_section'] {
+		value := objects['page'].get(field) or { panic('no ${field}') }
+		assert value is template.NoneValue, field
+	}
+}
+
 fn test_link_section_neighbors_honours_summary() {
 	// Build a tiny site with three pages whose dates would suggest one
 	// ordering, while `summary` declares the opposite. The summary order

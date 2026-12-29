@@ -88,6 +88,12 @@ fn test_exec_argv_from_several_threads() {
 	}
 }
 
+fn test_first_lines() {
+	assert first_lines('a\r\nb') == 'a\nb'
+	assert first_lines('0'.repeat(5000)) == '0'.repeat(2000) + '…'
+	assert first_lines('') == ''
+}
+
 fn test_ensure_available_tells_why_chroma_does_not_run() {
 	$if windows {
 		return
@@ -108,6 +114,9 @@ fn test_ensure_available_tells_why_chroma_does_not_run() {
 	for script, want in {
 		'echo "no version is set" >&2; exit 3': 'exit code 3: no version is set\n'
 		'echo out; echo err >&2; exit 2':       'exit code 2: err\nout\n'
+		'kill -9 $$':                           'with signal 9\n'
+		'exit 137':                             'with exit code 137\n'
+		'seq 1000; exit 1':                     ': 1\n2\n3\n4\n5\n6\n7\n8\n9\n10…\n'
 		'exit 1':                               'with exit code 1\n'
 	} {
 		os.write_file(stub, '#!/bin/sh\n${script}\n')!
