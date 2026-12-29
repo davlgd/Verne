@@ -517,8 +517,9 @@ fn interrupts_paragraph(line string) bool {
 		return true
 	}
 	marker := list_marker(line) or { return false }
-	// As in CommonMark, so that a line of prose may start with `2024. `.
-	return !marker.ordered || marker.number == 1
+	// As in CommonMark, so that a line of prose may start with `2024. ` or be a
+	// lone `-`.
+	return marker.text != '' && (!marker.ordered || marker.number == 1)
 }
 
 // is_table_separator reports whether `line` is a GFM table delimiter row

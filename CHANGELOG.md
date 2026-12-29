@@ -52,7 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A line that starts with inline code in triple backticks is no longer read
   as the start of a code block.
 - Inline code between several backticks (``` ``a`b`` ```) no longer keeps some
-  of them.
+  of them. As in CommonMark, code that starts and ends with a space loses
+  one space on each side, even between single backticks.
+- YAML lists can start at the same column as their key. The list and every
+  key after it used to be lost without an error. A list without a key now
+  stops the build.
 - The table of contents and `page.plain` now follow code blocks that start on
   the same line as a list marker, or that hold another kind of fence.
   Headings inside an HTML block, which the page shows as they are, are no

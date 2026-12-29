@@ -45,7 +45,8 @@ fn list_marker(line string) ?ListMarker {
 	}
 	number := t[..size].int()
 	size++
-	if size >= t.len || t[size] != ` ` {
+	// An editor that strips trailing spaces leaves an empty item as a bare marker.
+	if size < t.len && t[size] != ` ` {
 		return none
 	}
 	text := t[size..].trim_left(' ')
@@ -71,8 +72,8 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 		}
 		mut state := BlockTracker{}.next(lines, i)
 		mut width := marker.width
+		mut body := [marker.text]
 		i++
-		begin := i
 		end = i
 		for i < lines.len {
 			line := lines[i]
@@ -84,7 +85,7 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 			// Two columns are enough to belong to the item, even under `1. `,
 			// whose text starts at the third: authors rarely count them.
 			if indent >= marker.indent + 2 {
-				if indent < width {
+				if indent < width && state.open.fence == '' {
 					width = indent
 				}
 			} else if i > end || !state.open.text || !is_wrapped_text(lines, i) {
@@ -92,13 +93,10 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 			}
 			for gathered in end .. i + 1 {
 				state = state.next(lines, gathered)
+				body << dedent(lines[gathered], width)
 			}
 			i++
 			end = i
-		}
-		mut body := [marker.text]
-		for line in lines[begin..end] {
-			body << dedent(line, width)
 		}
 		items << r.list_item(body)
 	}
