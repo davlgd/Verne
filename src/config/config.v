@@ -39,6 +39,8 @@ pub mut:
 	theme           string
 	enable_robots   bool = true
 	enable_emoji    bool
+	hold_future     bool // leave out the pages dated in the future
+	include_drafts  bool // set by `--drafts`, which also includes the pages held back
 	llms_enabled    bool = true // emit /llms.txt, /llms-full.txt and per-page .html.md twins
 	frontmatter_map map[string][]string
 	permalinks      map[string]string
@@ -109,6 +111,12 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 	}
 	if v := doc['enableRobotsTXT'] {
 		cfg.enable_robots = bool_of(v)
+	}
+	if v := doc['holdFuturePages'] {
+		// A page published too early cannot be taken back: refuse a doubtful value.
+		cfg.hold_future = v.as_bool() or {
+			return error('`holdFuturePages` must be true or false')
+		}
 	}
 	if v := doc['enableEmoji'] {
 		cfg.enable_emoji = bool_of(v)

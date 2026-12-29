@@ -348,6 +348,64 @@ fn test_pages_never_overwrite_each_other() {
 	}
 }
 
+fn test_drafts_and_scheduled_pages() {
+	root := os.join_path(os.temp_dir(), 'verne-drafts-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	in_an_hour := time.utc().add(time.hour).format_ss() + 'Z'
+	an_hour_ago := time.utc().add(-time.hour).format_ss() + 'Z'
+	write_site(root, {
+		'_index': 'draft: true\n'
+		'out':    'date: 2026-01-01\ndraft: false\n'
+		'wip':    'date: 2026-01-01\ndraft: true\ntags: [secret]\n'
+		'later':  'date: ${in_an_hour}\nlastmod: 2026-01-01\ntags: [secret]\n'
+		'just':   'date: ${an_hour_ago}\nlastmod: ${in_an_hour}\ndraft:\n'
+	})
+	cfg := config.Config{
+		root:       root
+		theme:      't'
+		base_url:   'https://example.com/'
+		taxonomies: {
+			'tag': 'tags'
+		}
+	}
+	for c, want in {
+		'':       ['just', 'later', 'out']
+		'hold':   ['just', 'out']
+		'drafts': ['_index', 'just', 'later', 'out', 'wip']
+	} {
+		site := content.build_site(config.Config{
+			...cfg
+			hold_future:    c != ''
+			include_drafts: c == 'drafts'
+		})!
+		mut names := site.pages.filter(!it.is_home).map(it.title)
+		names.sort()
+		assert names == want, c
+		assert site.drafts == if c == 'drafts' { 0 } else { 2 }
+		assert site.scheduled == if c == 'hold' { 1 } else { 0 }
+		mut r := new(cfg, site)!
+		r.build()!
+		for path in ['sitemap.xml', 'index.xml', 'posts/index.xml', 'llms.txt', 'llms-full.txt'] {
+			text := os.read_file(os.join_path(root, 'public', path)) or { '' }
+			assert text.contains('wip') == (c == 'drafts'), '${c} ${path}'
+			assert text.contains('later') == (c != 'hold'), '${c} ${path}'
+		}
+		assert os.exists(os.join_path(root, 'public/tags/secret')) == (c != 'hold')
+		assert os.exists(os.join_path(root, 'public/posts/wip')) == (c == 'drafts')
+	}
+
+	write_site(root, {
+		'bad': 'draft: soon\n'
+	})
+	content.build_site(cfg) or {
+		assert err.msg().contains('`draft` must be true or false'), err.msg()
+		return
+	}
+	assert false, 'accepted `draft: soon`'
+}
+
 fn test_pages_that_only_look_like_duplicates() {
 	root := os.join_path(os.temp_dir(), 'verne-distinct-${os.getpid()}')
 	defer {

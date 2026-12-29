@@ -131,6 +131,7 @@ PATH for code highlighting.'
 		flags:          [
 			'  -u, --base-url URL    override the baseURL from verne.yaml',
 			'  -o, --output-dir DIR  override the output directory (defaults to <DIR>/public)',
+			'  -D, --drafts          include drafts and the pages held back until their date',
 		]
 	},
 	Command{
@@ -146,6 +147,7 @@ trees: a saved edit rebuilds the site and reloads the open page. Pass
 		flags:          [
 			'  -u, --base-url URL    override the baseURL from verne.yaml',
 			'  -o, --output-dir DIR  override the output directory (defaults to <DIR>/public)',
+			'  -D, --drafts          include drafts and the pages held back until their date',
 			'  -p, --port N          listen port (default 1313)',
 			'  --open                open the served URL in the default browser',
 			'  --no-watch            serve the build as-is: no rebuild, no live reload',
@@ -294,6 +296,7 @@ fn cmd_build(args []string) ! {
 	mut config_file := ''
 	mut base_url := ''
 	mut output_dir := ''
+	mut drafts := false
 	mut i := 0
 	for i < args.len {
 		a := args[i]
@@ -329,6 +332,9 @@ fn cmd_build(args []string) ! {
 				}
 				output_dir = args[i]
 			}
+			'-D', '--drafts' {
+				drafts = true
+			}
 			else {
 				if a.starts_with('-') {
 					return error('build: unknown flag `${a}`')
@@ -346,8 +352,8 @@ fn cmd_build(args []string) ! {
 		return error('build: -c/--config and DIR/-r are mutually exclusive (the config file pins its own root)')
 	}
 	highlight.ensure_available()!
-	t_start := time.now()
 	mut cfg := load_cfg(dir, config_file)!
+	cfg.include_drafts = drafts
 	if base_url != '' {
 		config.validate_base_url(base_url)!
 		cfg.base_url = base_url
@@ -355,13 +361,11 @@ fn cmd_build(args []string) ! {
 	if output_dir != '' {
 		cfg.output_dir = resolve_output_dir(output_dir, cfg.root)
 	}
-	out := if cfg.output_dir != '' { cfg.output_dir } else { os.join_path(cfg.root, 'public') }
-	render.assert_output_under_root(out, cfg.root)!
-	site := load_site(cfg)!
-	mut renderer := render.new(cfg, site)!
-	count := renderer.build()!
-	dur := time.now() - t_start
-	println('Built ${count} pages in ${dur.milliseconds()}ms → ${os.real_path(out)}/')
+	if cfg.output_dir == '' {
+		cfg.output_dir = os.join_path(cfg.root, 'public')
+	}
+	render.assert_output_under_root(cfg.output_dir, cfg.root)!
+	build_once(cfg)!
 }
 
 fn cmd_init(args []string) ! {
@@ -1510,6 +1514,7 @@ fn cmd_server(args []string) ! {
 	mut config_file := ''
 	mut base_url := ''
 	mut output_dir := ''
+	mut drafts := false
 	mut open_browser := false
 	mut watch := true
 	mut i := 0
@@ -1563,6 +1568,9 @@ fn cmd_server(args []string) ! {
 				}
 				output_dir = args[i]
 			}
+			'-D', '--drafts' {
+				drafts = true
+			}
 			else {
 				if a.starts_with('-') {
 					return error('server: unknown flag `${a}`')
@@ -1584,13 +1592,11 @@ fn cmd_server(args []string) ! {
 		config_file: config_file
 		base_url:    base_url
 		output_dir:  output_dir
+		drafts:      drafts
 	}
 	cfg := resolve_server_cfg(opts)!
 	highlight.ensure_available()!
-	t_start := time.now()
-	count := build_once(cfg)!
-	dur := time.now() - t_start
-	println('Built ${count} pages in ${dur.milliseconds()}ms → ${cfg.output_dir}/')
+	build_once(cfg)!
 	addr := '127.0.0.1:${port}'
 	listener := net.listen_tcp(.ip, addr) or {
 		return error('server: cannot bind ${addr} (${err.msg()}) — is port ${port} already in use?')
@@ -1632,6 +1638,7 @@ struct ServerOptions {
 	config_file string
 	base_url    string
 	output_dir  string
+	drafts      bool
 }
 
 // resolve_server_cfg loads the config for a `verne server` run and applies
@@ -1639,6 +1646,7 @@ struct ServerOptions {
 // caller does not have to re-derive the default.
 fn resolve_server_cfg(opts ServerOptions) !config.Config {
 	mut cfg := load_cfg(opts.dir, opts.config_file)!
+	cfg.include_drafts = opts.drafts
 	if opts.base_url != '' {
 		config.validate_base_url(opts.base_url)!
 		cfg.base_url = opts.base_url
@@ -1668,11 +1676,34 @@ fn warning_line(warning string) string {
 	return warning_prefix + warning.split_into_lines().map(it.trim_space()).join(' ')
 }
 
-// build_once renders the whole site and returns the page count.
-fn build_once(cfg config.Config) !int {
+// build_once renders the whole site and reports what it did.
+fn build_once(cfg config.Config) ! {
+	t_start := time.now()
 	site := load_site(cfg)!
 	mut renderer := render.new(cfg, site)!
-	return renderer.build()!
+	count := renderer.build()!
+	dur := time.now() - t_start
+	println('Built ${count} pages in ${dur.milliseconds()}ms → ${os.real_path(cfg.output_dir)}/')
+	if note := left_out_note(site.drafts, site.scheduled) {
+		println(note)
+	}
+}
+
+const left_out_prefix = 'Left out '
+
+// left_out_note tells how many pages the build did not publish, if any.
+fn left_out_note(drafts int, scheduled int) ?string {
+	mut parts := []string{}
+	if drafts > 0 {
+		parts << '${drafts} marked `draft: true`'
+	}
+	if scheduled > 0 {
+		parts << '${scheduled} dated in the future'
+	}
+	if parts.len == 0 {
+		return none
+	}
+	return left_out_prefix + parts.join(' and ') + ' (--drafts includes them)'
 }
 
 // build_args is the `verne build` command line that renders the site `opts`
@@ -1687,6 +1718,9 @@ fn build_args(opts ServerOptions, out string) []string {
 	if opts.base_url != '' {
 		args << ['-u', opts.base_url]
 	}
+	if opts.drafts {
+		args << '--drafts'
+	}
 	return args
 }
 
@@ -1699,7 +1733,9 @@ fn build_args(opts ServerOptions, out string) []string {
 // what it captures, and the template objects are closures over the whole page
 // graph: rebuilding in place would keep every past version of the site in
 // memory until the server slows down and aborts.
-fn rebuild(exe string, opts ServerOptions, cfg config.Config) ! {
+//
+// Returns the note of the build on the pages it left out, or ''.
+fn rebuild(exe string, opts ServerOptions, cfg config.Config) !string {
 	staging := os.join_path(cfg.root, '.cache', 'rebuild')
 	previous := os.join_path(cfg.root, '.cache', 'previous')
 	if !os.is_executable(exe) {
@@ -1741,6 +1777,7 @@ fn rebuild(exe string, opts ServerOptions, cfg config.Config) ! {
 		return error('cannot move ${staging} to ${cfg.output_dir}: ${err}')
 	}
 	os.rmdir_all(previous) or {}
+	return res.output.split_into_lines().filter(it.starts_with(left_out_prefix)).join('\n')
 }
 
 // split_output separates the warnings of a build from the rest of what it printed,
@@ -1779,12 +1816,15 @@ fn watch_loop(opts ServerOptions, cfg config.Config, exe string, live &LiveReloa
 		// The listener, the fingerprint's skip path and the directory the
 		// handler reads were bound to the output resolved at startup, so the
 		// swap has to target that one; the build itself only sees staging.
-		rebuild(exe, opts, cfg) or {
+		note := rebuild(exe, opts, cfg) or {
 			eprintln('verne: rebuild failed, still serving the last good build: ${err}')
 			continue
 		}
 		dur := time.now() - t_start
 		println('Rebuilt in ${dur.milliseconds()}ms')
+		if note != '' {
+			println(note)
+		}
 		live.bump()
 	}
 }

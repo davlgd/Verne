@@ -20,6 +20,10 @@ each documented key has a fixed type and meaning.
   with `User-agent: *` / `Allow: /` and a `Sitemap:` line pointing at
   `<baseURL>sitemap.xml`. Set to `false` to skip the file (e.g. for a
   staging environment you want crawlers to ignore by other means).
+- **`holdFuturePages`** — *bool, default `false`.* Leave out the pages whose
+  `date` is in the future. Such a page only appears when the site is built
+  again after its date: schedule a build if you count on it. `--drafts`
+  includes these pages.
 - **`enableEmoji`** — *bool, default `false`.* Convert emoji shortcodes
   (`:rocket:`) in Markdown into Unicode glyphs.
 - **`frontmatter`** — *map, default `{}`.* Aliases for frontmatter keys.

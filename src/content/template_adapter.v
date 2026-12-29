@@ -126,7 +126,7 @@ fn summary_to_value(entries []config.SummaryEntry) []template.Value {
 }
 
 // as_template_object exposes the page to templates as a lazy `Object`,
-// resolving fields like `page.title`, `page.body`, `page.summary` on access.
+// resolving fields like `page.title`, `page.content` or `page.plain` on access.
 pub fn (p &Page) as_template_object() template.Object {
 	captured := p
 	getter := fn [captured] (field string) ?template.Value {

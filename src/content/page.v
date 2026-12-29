@@ -30,6 +30,7 @@ pub mut:
 	tags            []string
 	is_home         bool
 	is_section      bool
+	draft           bool
 	llms_excluded   bool // page opts out of llms.txt outputs via `llms: false`
 	llms_optional   bool // page is listed under `## Optional` in llms.txt via `llms: optional`
 	params          map[string]yaml.Value
@@ -78,6 +79,14 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 			}
 			'description' {
 				p.description = v.text() or { return error('${abs_path}: `description` ${err}') }
+			}
+			'draft' {
+				p.draft = v.as_bool() or {
+					if v.text_or('-') != '' {
+						return error('${abs_path}: `draft` must be true or false')
+					}
+					false
+				}
 			}
 			'layout' {
 				p.layout = v.text() or { return error('${abs_path}: `layout` ${err}') }

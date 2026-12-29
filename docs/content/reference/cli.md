@@ -53,6 +53,10 @@ so a renamed page leaves nothing stale behind. Needs `chroma` on `PATH`.
 - **`-u, --base-url URL`** — override `baseURL:` from `verne.yaml`
 - **`-o, --output-dir DIR`** — override the output directory
   (default `<DIR>/public`)
+- **`-D, --drafts`** — include the pages marked `draft: true`, and those
+  that `holdFuturePages` holds back until their date. `verne server
+  --drafts` leaves them in the output directory: build again before you
+  publish it
 
 `-c` and `-r`/positional `DIR` are mutually exclusive (the config file pins
 its own root).

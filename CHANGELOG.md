@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Drafts: a page with `draft: true` is left out of every output, unless
+  `verne build` or `verne server` gets `-D`/`--drafts`. The key used to be
+  ignored (#38).
+- `holdFuturePages: true` in `verne.yaml` leaves out the pages dated in the
+  future until the site is built after their date (#38).
 - Strikethrough in Markdown: `~~text~~` is rendered as `<del>` (#40).
 
 ### Changed
@@ -65,7 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An unknown field of `page`, `site`, `site.stats`, `page.file`, `loop` or
   `now` stops the build, with its position: `{{ page.titel }}` used to print
   nothing. Only `is defined` accepts one. Your own keys, in `page.params` and
-  `site.params`, can still be missing (#35).
+  `site.params`, can still be missing, and an index on a missing one, such as
+  `page.params.authors[0]`, now gives `none` instead of stopping the build
+  (#35).
 - `is none` no longer hides an error in what it tests, such as a field of a
   text (`page.params.author.url` when `author` is a text) or of a variable
   that does not exist: the build stops. It is still true for a variable that
