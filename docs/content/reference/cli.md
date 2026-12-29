@@ -79,10 +79,10 @@ refreshes the page when that counter moves.
 
 Two properties worth knowing:
 
-- The rebuild renders into `<DIR>/.cache/rebuild/` and swaps it in only
-  once it succeeds, so a typo in a template leaves the last good build
-  being served. The error is printed to the terminal and the next save
-  retries.
+- The rebuild runs `verne build` in a separate process, into
+  `<DIR>/.cache/rebuild/`, and swaps the result in only once it succeeds,
+  so a typo in a template leaves the last good build being served. The
+  error is printed to the terminal and the next save retries.
 - The reload `<script>` and the `no-store` header exist only in the dev
   server's responses. `verne build` output is untouched — nothing about
   live reload ships to production.

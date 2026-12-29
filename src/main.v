@@ -1597,7 +1597,7 @@ fn cmd_server(args []string) ! {
 	}
 	if watch {
 		live := &LiveReload{}
-		spawn watch_loop(opts, cfg, live)
+		spawn watch_loop(opts, cfg, os.executable(), live)
 		handler = FileHandler{
 			root: cfg.output_dir
 			live: live
@@ -1618,9 +1618,8 @@ fn cmd_server(args []string) ! {
 }
 
 // ServerOptions is what `verne server` read from the command line. The
-// watcher keeps it so every rebuild re-resolves the config through the same
-// path as the first build — editing verne.yaml is a source change like any
-// other.
+// watcher keeps it so every rebuild gets the same command line and re-reads
+// the config — editing verne.yaml is a source change like any other.
 struct ServerOptions {
 	dir         string
 	config_file string
@@ -1654,16 +1653,44 @@ fn build_once(cfg config.Config) !int {
 	return renderer.build()!
 }
 
-// rebuild renders into a staging directory and swaps it in only once the
-// render succeeded. `render.new()` wipes its output before it renders, so
-// building straight into the served directory would leave a typo in a
-// template serving 404s until it is fixed.
-fn rebuild(cfg config.Config) !int {
+// build_args is the `verne build` command line that renders the site `opts`
+// describes into `out`.
+fn build_args(opts ServerOptions, out string) []string {
+	mut args := ['build', '-o', out]
+	if opts.config_file != '' {
+		args << ['-c', opts.config_file]
+	} else if opts.dir != '' {
+		args << ['-r', opts.dir]
+	}
+	if opts.base_url != '' {
+		args << ['-u', opts.base_url]
+	}
+	return args
+}
+
+// rebuild has `exe` (this verne binary) render into a staging directory and
+// swaps it in only once the render succeeded. A build wipes its output before
+// it renders, so building straight into the served directory would leave a
+// typo in a template serving 404s until it is fixed.
+//
+// The render runs in a process of its own because V never frees a closure or
+// what it captures, and the template objects are closures over the whole page
+// graph: rebuilding in place would keep every past version of the site in
+// memory until the server slows down and aborts.
+fn rebuild(exe string, opts ServerOptions, cfg config.Config) ! {
 	staging := os.join_path(cfg.root, '.cache', 'rebuild')
 	previous := os.join_path(cfg.root, '.cache', 'previous')
-	mut staged := cfg
-	staged.output_dir = staging
-	count := build_once(staged)!
+	mut cmd := [exe]
+	cmd << build_args(opts, staging)
+	res := os.exec(cmd)
+	if res.exit_code != 0 {
+		reason := res.output.trim_space().trim_string_left('verne: ')
+		return error(if reason != '' {
+			reason
+		} else {
+			'the build exited with code ${res.exit_code}'
+		})
+	}
 	// Swap by renaming twice rather than deleting first: the served
 	// directory is only absent between the two renames, and if the second
 	// one fails the last good build goes straight back.
@@ -1671,7 +1698,7 @@ fn rebuild(cfg config.Config) !int {
 	served := os.exists(cfg.output_dir)
 	if served {
 		// The staged build wiped the staging directory, not this one, so the
-		// guard render.new() normally applies has to be repeated here.
+		// guard a build normally applies has to be repeated here.
 		render.ensure_safe_to_wipe(cfg.output_dir, cfg.root)!
 		os.mv(cfg.output_dir, previous) or {
 			return error('cannot move ${cfg.output_dir} aside: ${err}')
@@ -1686,19 +1713,18 @@ fn rebuild(cfg config.Config) !int {
 		return error('cannot move ${staging} to ${cfg.output_dir}: ${err}')
 	}
 	os.rmdir_all(previous) or {}
-	return count
 }
 
 // watch_loop rebuilds the site whenever a watched source file changes, then
 // bumps the reload generation so connected browsers refresh. A failed
 // rebuild is reported and the loop carries on: a typo in a template must
 // not take the dev server down.
-fn watch_loop(opts ServerOptions, initial config.Config, live &LiveReload) {
-	roots := watch_roots(initial)
-	mut last := tree_fingerprint(roots, initial.output_dir)
+fn watch_loop(opts ServerOptions, cfg config.Config, exe string, live &LiveReload) {
+	roots := watch_roots(cfg)
+	mut last := tree_fingerprint(roots, cfg.output_dir)
 	for {
 		time.sleep(watch_interval)
-		mut fp := tree_fingerprint(roots, initial.output_dir)
+		mut fp := tree_fingerprint(roots, cfg.output_dir)
 		if fp == last {
 			continue
 		}
@@ -1706,7 +1732,7 @@ fn watch_loop(opts ServerOptions, initial config.Config, live &LiveReload) {
 		// tree to stop moving so a burst costs one rebuild, not one each.
 		for {
 			time.sleep(watch_debounce)
-			settled := tree_fingerprint(roots, initial.output_dir)
+			settled := tree_fingerprint(roots, cfg.output_dir)
 			if settled == fp {
 				break
 			}
@@ -1714,20 +1740,15 @@ fn watch_loop(opts ServerOptions, initial config.Config, live &LiveReload) {
 		}
 		last = fp
 		t_start := time.now()
-		mut cfg := resolve_server_cfg(opts) or {
-			eprintln('verne: rebuild failed: ${err}')
-			continue
-		}
-		// Everything downstream — the listener, the fingerprint's skip path,
-		// the directory the handler reads — was bound to the output resolved
-		// at startup, so a rebuild may never retarget it.
-		cfg.output_dir = initial.output_dir
-		count := rebuild(cfg) or {
+		// The listener, the fingerprint's skip path and the directory the
+		// handler reads were bound to the output resolved at startup, so the
+		// swap keeps using it even if verne.yaml now names another one.
+		rebuild(exe, opts, cfg) or {
 			eprintln('verne: rebuild failed, still serving the last good build: ${err}')
 			continue
 		}
 		dur := time.now() - t_start
-		println('Rebuilt ${count} pages in ${dur.milliseconds()}ms')
+		println('Rebuilt in ${dur.milliseconds()}ms')
 		live.bump()
 	}
 }
