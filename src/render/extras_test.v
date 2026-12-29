@@ -169,6 +169,7 @@ fn test_build_site_applies_date_and_tag_rules() {
 		'a':      'date: 2026-01-02\ntags:\n  - Blog\n'
 		'none':   'date: 2026-01-02\ntags:\n'
 		'empty':  'date: 2026-01-02\ntags: []\n'
+		'spaced': 'date: 2026-01-02\ntags: [ ]\n'
 		'b':      'date: 2026-01-03\ntags:\n  - blog\n'
 	})
 	site := content.build_site(cfg)!
