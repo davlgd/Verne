@@ -1,6 +1,7 @@
 module main
 
 import os
+import config
 
 fn test_inject_livereload_goes_before_the_body_close() {
 	out := inject_livereload('<html><body><p>hi</p></body></html>')
@@ -79,4 +80,65 @@ fn test_tree_fingerprint_skips_hidden_files_and_the_output_dir() {
 
 fn test_tree_fingerprint_ignores_a_missing_root() {
 	assert tree_fingerprint([os.join_path(os.temp_dir(), 'verne-does-not-exist')], '') == 0
+}
+
+fn test_build_args_repeat_the_server_command_line() {
+	assert build_args(ServerOptions{}, '/out') == ['build', '-o', '/out']
+	assert build_args(ServerOptions{ dir: 'site', base_url: 'http://x/' }, '/out') == [
+		'build',
+		'-o',
+		'/out',
+		'-r',
+		'site',
+		'-u',
+		'http://x/',
+	]
+	assert build_args(ServerOptions{ config_file: 'a.yaml' }, '/out') == [
+		'build',
+		'-o',
+		'/out',
+		'-c',
+		'a.yaml',
+	]
+}
+
+// fake_verne writes a stand-in for the verne binary: `rebuild` calls it as
+// `<exe> build -o <staging> …`, so $3 is the staging directory.
+fn fake_verne(root string, body string) string {
+	exe := os.join_path(root, 'fake-verne')
+	os.write_file(exe, '#!/bin/sh\n${body}\n') or { panic(err) }
+	os.chmod(exe, 0o755) or { panic(err) }
+	return exe
+}
+
+fn test_rebuild_swaps_in_a_good_build_and_keeps_the_last_one_on_failure() {
+	$if windows {
+		return
+	}
+	root := watch_tree()
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	page := os.join_path(root, 'public', 'index.html')
+	os.mkdir_all(os.dir(page))!
+	os.write_file(page, 'old')!
+	cfg := config.Config{
+		root:       root
+		output_dir: os.dir(page)
+	}
+
+	good := fake_verne(root, 'mkdir -p "$3" && printf new > "$3/index.html"')
+	rebuild(good, ServerOptions{}, cfg)!
+	assert os.read_file(page)! == 'new'
+
+	bad := fake_verne(root, 'echo "verne: template: boom" >&2; exit 1')
+	mut failure := ''
+	rebuild(bad, ServerOptions{}, cfg) or { failure = err.msg() }
+	assert failure == 'template: boom'
+	assert os.read_file(page)! == 'new'
+
+	killed := fake_verne(root, 'exit 3')
+	rebuild(killed, ServerOptions{}, cfg) or { failure = err.msg() }
+	assert failure == 'the build exited with code 3'
+	assert os.read_file(page)! == 'new'
 }

@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value, and deprecates `os.execute`; 0.3.0 fails to compile there (#9).
 - `verne server --open` no longer holds up the first page until the
   browser opener exits.
+- `verne server` no longer dies or slows down after repeated edits. Each
+  rebuild now runs in its own `verne build` process, so its memory is
+  returned instead of piling up, and highlighting a code block no longer
+  closes a descriptor that may belong to a browser connection.
 
 ## [0.3.0] - 2026-08-31
 
