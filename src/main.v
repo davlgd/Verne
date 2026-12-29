@@ -1680,6 +1680,9 @@ fn build_args(opts ServerOptions, out string) []string {
 fn rebuild(exe string, opts ServerOptions, cfg config.Config) ! {
 	staging := os.join_path(cfg.root, '.cache', 'rebuild')
 	previous := os.join_path(cfg.root, '.cache', 'previous')
+	if !os.is_executable(exe) {
+		return error('the verne binary is no longer at ${exe} — restart the server')
+	}
 	mut cmd := [exe]
 	cmd << build_args(opts, staging)
 	res := os.exec(cmd)
