@@ -154,6 +154,9 @@ fn fn_format_date(v Value, args []Value) !Value {
 		}
 	}
 
+	if is_missing_date(t) {
+		return Value('')
+	}
 	return Value(format_go(t, layout))
 }
 

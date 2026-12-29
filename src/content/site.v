@@ -310,23 +310,11 @@ fn (mut s Site) compute_jsonld_for_pages() {
 fn compute_posts_stats(posts []&Page) PostsStats {
 	mut total_words := 0
 	mut total_read := 0
-	mut earliest := time.Time{}
-	mut latest := time.Time{}
-	for i, p in posts {
+	for p in posts {
 		total_words += p.word_count
 		total_read += p.reading_time
-		if i == 0 {
-			earliest = p.date
-			latest = p.date
-		} else {
-			if p.date.unix() < earliest.unix() {
-				earliest = p.date
-			}
-			if p.date.unix() > latest.unix() {
-				latest = p.date
-			}
-		}
 	}
+	earliest, latest := date_range(posts)
 	avg_words := if posts.len > 0 { total_words / posts.len } else { 0 }
 	avg_read := if posts.len > 0 { total_read / posts.len } else { 0 }
 	now_year := time.now().year
@@ -337,9 +325,28 @@ fn compute_posts_stats(posts []&Page) PostsStats {
 		total_read:     total_read
 		avg_read:       avg_read
 		since_year:     earliest.year
-		uptime_years:   if posts.len > 0 { now_year - earliest.year } else { 0 }
+		uptime_years:   if earliest.year > 0 { now_year - earliest.year } else { 0 }
 		last_post_date: latest
 	}
+}
+
+// date_range returns the first and last dates of `posts`, leaving out the
+// posts without a date; both are the zero time when none has one.
+fn date_range(posts []&Page) (time.Time, time.Time) {
+	mut earliest := time.Time{}
+	mut latest := time.Time{}
+	for p in posts {
+		if !p.has_date() {
+			continue
+		}
+		if earliest.month == 0 || p.date.unix() < earliest.unix() {
+			earliest = p.date
+		}
+		if latest.month == 0 || p.date.unix() > latest.unix() {
+			latest = p.date
+		}
+	}
+	return earliest, latest
 }
 
 fn compute_footer_socials(cfg config.Config) []SocialLink {
@@ -388,21 +395,14 @@ fn compute_tag_buckets(posts []&Page) []TagBucket {
 }
 
 fn compute_heatmap(posts []&Page) []HeatmapCell {
-	if posts.len == 0 {
+	earliest, latest := date_range(posts)
+	if earliest.month == 0 {
 		return []HeatmapCell{}
 	}
 	mut by_month := map[string]int{}
-	mut earliest := posts[0].date
-	mut latest := posts[0].date
 	for p in posts {
 		key := '${p.date.year:04d}-${p.date.month:02d}'
 		by_month[key]++
-		if p.date.unix() < earliest.unix() {
-			earliest = p.date
-		}
-		if p.date.unix() > latest.unix() {
-			latest = p.date
-		}
 	}
 	mut max_count := 0
 	for _, c in by_month {

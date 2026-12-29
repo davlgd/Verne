@@ -25,9 +25,15 @@ pub:
 	value string
 }
 
+// DateValue holds a date. A page without one carries the zero time, which is
+// falsy, empty, and prints as an empty string.
 pub struct DateValue {
 pub:
 	t time.Time
+}
+
+fn is_missing_date(t time.Time) bool {
+	return t.month == 0
 }
 
 @[heap]
@@ -43,7 +49,7 @@ pub fn (o &Object) get(field string) ?Value {
 	return o.getter(field)
 }
 
-// truthy: false, 0, "", none, empty list/map, are falsy. Everything else is
+// truthy: false, 0, "", none, empty list/map, a missing date, are falsy. Everything else is
 // truthy (including empty strings inside SafeString — that's an explicit
 // "trust me" wrapper).
 pub fn truthy(v Value) bool {
@@ -52,7 +58,7 @@ pub fn truthy(v Value) bool {
 		i64 { v != 0 }
 		string { v.len > 0 }
 		SafeString { true }
-		DateValue { true }
+		DateValue { !is_missing_date(v.t) }
 		NoneValue { false }
 		[]Value { v.len > 0 }
 		map[string]Value { v.len > 0 }
@@ -77,7 +83,7 @@ pub fn to_string(v Value) string {
 			v.str()
 		}
 		DateValue {
-			v.t.format()
+			if is_missing_date(v.t) { '' } else { v.t.format() }
 		}
 		NoneValue {
 			''
@@ -180,10 +186,11 @@ pub fn length(v Value) int {
 }
 
 // is_empty mirrors the `is empty` template test: none, empty string, empty
-// list and empty map are empty.
+// list, empty map and missing date are empty.
 pub fn is_empty(v Value) bool {
 	return match v {
 		NoneValue { true }
+		DateValue { is_missing_date(v.t) }
 		string { v.len == 0 }
 		SafeString { v.value.len == 0 }
 		[]Value { v.len == 0 }

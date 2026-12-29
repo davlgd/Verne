@@ -648,7 +648,7 @@ fn scaffold_tpl_index() string {
       {%- for p in site.recent_posts %}
       <li class="entry">
         <a class="entry-link" href="{{ p.relpermalink }}">
-          <time class="entry-date" datetime="{{ p.date | format_date("2006-01-02") }}">{{ p.date | format_date("Jan 2, 2006") }}</time>
+          {% if p.date %}<time class="entry-date" datetime="{{ p.date | format_date("2006-01-02") }}">{{ p.date | format_date("Jan 2, 2006") }}</time>{% else %}<span class="entry-date"></span>{% endif %}
           <span class="entry-title">{{ p.title }}</span>
         </a>
         {%- if p.description %}
@@ -682,8 +682,10 @@ fn scaffold_tpl_single() string {
       <h1>{{ page.title }}</h1>
       {%- if page.section == "posts" %}
       <p class="prose-meta">
+        {%- if page.date %}
         <time datetime="{{ page.date | format_date("2006-01-02") }}">{{ page.date | format_date("January 2, 2006") }}</time>
         <span class="sep" aria-hidden="true">/</span>
+        {%- endif %}
         <span>{{ page.reading_time }} min</span>
         {%- if page.tags %}
         <span class="sep" aria-hidden="true">/</span>
@@ -746,7 +748,7 @@ fn scaffold_tpl_list() string {
     {%- for p in page.pages %}
     <li class="entry">
       <a class="entry-link" href="{{ p.relpermalink }}">
-        <time class="entry-date" datetime="{{ p.date | format_date("2006-01-02") }}">{{ p.date | format_date("Jan 2, 2006") }}</time>
+        {% if p.date %}<time class="entry-date" datetime="{{ p.date | format_date("2006-01-02") }}">{{ p.date | format_date("Jan 2, 2006") }}</time>{% else %}<span class="entry-date"></span>{% endif %}
         <span class="entry-title">{{ p.title }}</span>
       </a>
       {%- if p.description %}
