@@ -142,3 +142,30 @@ fn test_an_exponent_needs_digits_on_both_sides() {
 		assert m['a'] or { Value('') } == Value(want), text
 	}
 }
+
+fn test_list_at_the_column_of_its_key() {
+	m := parse('tags:\n- a\n- b\ndate: 2026-04-12\nnested:\n  list:\n  - c\n  after: d\nitems:\n- name: e\n  subs:\n  - f\n- name: g\nend: h\n')!
+	assert m['tags'] or { Value('') } == Value([Value('a'), Value('b')])
+	assert m['date'] or { Value('') } == Value('2026-04-12')
+	assert m['nested'] or { Value('') } == Value({
+		'list':  Value([Value('c')])
+		'after': Value('d')
+	})
+	assert m['items'] or { Value('') } == Value([Value({
+		'name': Value('e')
+		'subs': Value([Value('f')])
+	}), Value({
+		'name': Value('g')
+	})])
+	assert m['end'] or { Value('') } == Value('h')
+}
+
+fn test_a_list_without_key_is_an_error() {
+	for src in ['- a\nb: c\n', 'a: b\n- c\nd: e\n', 'a:\n  b: c\n- d\n'] {
+		parse(src) or {
+			assert err.msg().contains('at line'), err.msg()
+			continue
+		}
+		assert false, 'accepted ${src}'
+	}
+}

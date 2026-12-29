@@ -30,6 +30,8 @@ fn test_inline_code() {
 	assert render_default('use `git push` here') == '<p>use <code>git push</code> here</p>\n'
 	assert render_default('``a`b``') == '<p><code>a`b</code></p>\n'
 	assert render_default('`` `a` ``') == '<p><code>`a`</code></p>\n'
+	assert render_default('` a `') == '<p><code>a</code></p>\n'
+	assert render_default('`  `') == '<p><code>  </code></p>\n'
 	assert render_default('html: `<a>`') == '<p>html: <code>&lt;a&gt;</code></p>\n'
 }
 
@@ -278,6 +280,9 @@ fn test_lists() {
 		RenderCase{'a year at the start of a line', '- since\n  2024. Yes', '<ul>\n<li>since\n2024. Yes</li>\n</ul>\n'},
 		RenderCase{'quote', '- > a', '<ul>\n<li>\n<blockquote>\n<p>a</p>\n</blockquote>\n</li>\n</ul>\n'},
 		RenderCase{'inline HTML', '- <kbd>K</kbd> *b*', '<ul>\n<li><kbd>K</kbd> <em>b</em></li>\n</ul>\n'},
+		RenderCase{'empty item without trailing space', '- a\n-\n- c', '<ul>\n<li>a</li>\n<li></li>\n<li>c</li>\n</ul>\n'},
+		RenderCase{'empty number without trailing space', '1. a\n2.\n3. c', '<ol>\n<li>a</li>\n<li></li>\n<li>c</li>\n</ol>\n'},
+		RenderCase{'lone dash in a paragraph', 'a\n-\nb', '<p>a\n-\nb</p>\n'},
 		RenderCase{'empty item', '- \n- a', '<ul>\n<li></li>\n<li>a</li>\n</ul>\n'},
 		RenderCase{'rule after a list', '- a\n- - -', '<ul>\n<li>a</li>\n</ul>\n<hr>\n'},
 		RenderCase{'year in prose', 'since\n2024. Yes', '<p>since\n2024. Yes</p>\n'},
@@ -289,7 +294,7 @@ fn test_lists() {
 		RenderCase{'table right after a list', '- a\n| b |\n| --- |', '<ul>\n<li>a</li>\n</ul>\n<table>\n<thead>\n<tr><th>b</th></tr>\n</thead>\n</table>\n'},
 		RenderCase{'text right after a table in an item', '- a\n\n  | b |\n  | --- |\n  | c |\nd', '<ul>\n<li>\n<p>a</p>\n<table>\n<thead>\n<tr><th>b</th></tr>\n</thead>\n<tbody>\n<tr><td>c</td></tr>\n</tbody>\n</table>\n</li>\n</ul>\n<p>d</p>\n'},
 		RenderCase{'text right after HTML in an item', '- a\n\n  <div>\n  b\n  </div>\nc', '<ul>\n<li>\n<p>a</p>\n<div>\nb\n</div>\n</li>\n</ul>\n<p>c</p>\n'},
-		RenderCase{'mixed indentation', '1. a\n   b\n  - c\n    - d', '<ol>\n<li>a\n b\n<ul>\n<li>c\n<ul>\n<li>d</li>\n</ul>\n</li>\n</ul>\n</li>\n</ol>\n'},
+		RenderCase{'mixed indentation', '1. a\n   b\n  - c\n    - d', '<ol>\n<li>a\nb\n<ul>\n<li>c\n<ul>\n<li>d</li>\n</ul>\n</li>\n</ul>\n</li>\n</ol>\n'},
 		RenderCase{'text right after a quote in a nested item', '- a\n  - b\n    > q\nc', '<ul>\n<li>a\n<ul>\n<li>b\n<blockquote>\n<p>q</p>\n</blockquote>\n</li>\n</ul>\n</li>\n</ul>\n<p>c</p>\n'},
 		RenderCase{'text right after HTML in a nested item', '- a\n  - b\n\n    <div>\n    </div>\nc', '<ul>\n<li>a\n<ul>\n<li>\n<p>b</p>\n<div>\n</div>\n</li>\n</ul>\n</li>\n</ul>\n<p>c</p>\n'},
 		RenderCase{'item starting with a block tag', '- <div>*a*</div>\n\n  b\n- <p>c</p>\nd', '<ul>\n<li>\n<div>*a*</div>\n<p>b</p>\n</li>\n<li>\n<p>c</p>\n</li>\n</ul>\n<p>d</p>\n'},
@@ -345,7 +350,8 @@ fn test_a_paragraph_can_start_with_an_autolink() {
 }
 
 fn test_code_block_indented_less_than_the_item_text() {
-	for src in ['1. a\n   b\n\n  ```\n  b:\n    c\n  ```', '1. a\n  ```\n  b:\n    c\n  ```',
+	for src in ['1. a\n      ```\n      b:\n        c\n      ```\n  note',
+		'1. a\n   b\n\n  ```\n  b:\n    c\n  ```', '1. a\n  ```\n  b:\n    c\n  ```',
 		'10. a\n   ```\n   b:\n     c\n   ```'] {
 		assert render_default(src).contains('<code>b:\n  c\n</code>'), src
 	}

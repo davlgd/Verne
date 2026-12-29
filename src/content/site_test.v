@@ -392,9 +392,10 @@ fn test_distinct_tags_never_share_an_address() {
 	fine.build_taxonomies()!
 	assert unsafe { fine.taxonomies['tags'] }.len == 5
 	for tags, want in {
-		'web dev|web-dev': '/tags/web-dev/'
-		'Été|Ete':         '/tags/ete/'
-		'ok|!!!':          '"!!!"'
+		'web dev|web-dev':     '/tags/web-dev/'
+		'Été|Ete':             '/tags/ete/'
+		'E\u0301te\u0301|Ete': 'use the same spelling'
+		'ok|!!!':              '"!!!"'
 	} {
 		mut site := tagged_site(tags.split('|'))
 		site.build_taxonomies() or {

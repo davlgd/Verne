@@ -27,7 +27,12 @@ pub fn parse(src string) !map[string]Value {
 	mut p := Parser{
 		lines: tokenize(src)
 	}
-	return p.parse_map(0)!
+	out := p.parse_map(0)!
+	if p.pos < p.lines.len {
+		line := p.lines[p.pos]
+		return error('yaml: expected key: value at line ${line.num}: "${line.content}"')
+	}
+	return out
 }
 
 // str_or returns the value when it is a string, or `default` otherwise.
@@ -74,6 +79,10 @@ struct Line {
 	num     int
 	indent  int
 	content string
+}
+
+fn (l Line) starts_item() bool {
+	return l.content.starts_with('- ') || l.content == '-'
 }
 
 struct Parser {
@@ -147,7 +156,7 @@ fn (mut p Parser) parse_map(min_indent int) !map[string]Value {
 		if line.indent < min_indent {
 			break
 		}
-		if line.content.starts_with('- ') || line.content == '-' {
+		if line.starts_item() {
 			break
 		}
 		colon := find_colon(line.content) or {
@@ -164,11 +173,14 @@ fn (mut p Parser) parse_map(min_indent int) !map[string]Value {
 			// nested map or list
 			if p.pos < p.lines.len && p.lines[p.pos].indent > line.indent {
 				next := p.lines[p.pos]
-				if next.content.starts_with('- ') || next.content == '-' {
+				if next.starts_item() {
 					out[key] = Value(p.parse_list(next.indent)!)
 				} else {
 					out[key] = Value(p.parse_map(next.indent)!)
 				}
+			} else if p.pos < p.lines.len && p.lines[p.pos].indent == line.indent && p.lines[p.pos].starts_item() {
+				// The items of a list can be at the same column as its key.
+				out[key] = Value(p.parse_list(line.indent)!)
 			} else {
 				out[key] = Value('')
 			}
@@ -189,7 +201,7 @@ fn (mut p Parser) parse_list(min_indent int) ![]Value {
 		if line.indent > min_indent {
 			return error('yaml: unexpected indent at line ${line.num}')
 		}
-		if !(line.content.starts_with('- ') || line.content == '-') {
+		if !line.starts_item() {
 			break
 		}
 		rest := if line.content == '-' { '' } else { line.content[2..].trim_space() }
@@ -197,7 +209,7 @@ fn (mut p Parser) parse_list(min_indent int) ![]Value {
 		if rest == '' {
 			if p.pos < p.lines.len && p.lines[p.pos].indent > line.indent {
 				next := p.lines[p.pos]
-				if next.content.starts_with('- ') || next.content == '-' {
+				if next.starts_item() {
 					out << Value(p.parse_list(next.indent)!)
 				} else {
 					out << Value(p.parse_map(next.indent)!)
