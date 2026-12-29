@@ -96,8 +96,8 @@ fn (mut r Renderer) render_lines(lines []string) string {
 				continue
 			}
 		}
-		// The first line of a list item is text: `- <kbd>K</kbd> *opens* it`.
-		is_item_text := r.in_item && i == 0
+		// An item can start with an inline tag: `- <kbd>K</kbd> *opens* it`.
+		is_item_text := r.in_item && i == 0 && !starts_block_tag(line)
 		if r.opts.allow_html && !is_item_text && is_html_block_start(line) {
 			i = r.html_block(lines, i)
 			continue
@@ -199,13 +199,12 @@ pub fn table_of_contents(src string) string {
 	mut headings := []Heading{}
 	lines := src.split_into_lines()
 	mut i := 0
-	mut fence := ''
+	mut code := CodeTracker{}
 	for i < lines.len {
 		l := lines[i]
 		t := l.trim_left(' ')
-		was_open := fence != ''
-		fence = next_fence(fence, l)
-		if was_open || fence != '' {
+		code = code.next(l)
+		if code.inside {
 			i++
 			continue
 		}
@@ -1139,16 +1138,14 @@ pub fn escape_attr(s string) string {
 pub fn plain(src string) string {
 	mut out := strings.new_builder(src.len)
 	mut i := 0
-	mut fence := ''
+	mut code := CodeTracker{}
 	lines := src.replace('\r\n', '\n').split('\n')
 	for line in lines {
-		was_open := fence != ''
-		fence = next_fence(fence, line)
-		if was_open != (fence != '') {
-			// The line opens or closes a code block.
+		code = code.next(line)
+		if code.edge {
 			continue
 		}
-		if was_open {
+		if code.inside {
 			// Code-block tokens count as words. Append the line verbatim
 			// so word_count and plain include them.
 			t := line.trim_space()
