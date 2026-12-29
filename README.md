@@ -110,7 +110,7 @@ Verne/
 │   ├── content/            # YAML frontmatter + Markdown + page graph
 │   ├── mdrender/           # CommonMark renderer + chroma highlighter
 │   ├── assets/             # SHA-256 fingerprint + SRI integrity bundler
-│   └── …                   # config, frontmatter, remote, yaml, meta
+│   └── …                   # config, frontmatter, highlight, remote, yaml, meta
 ├── docs/                   # the www.verne-ssg.org documentation site (Verne content + theme)
 └── examples/
     ├── _shared/            # shared front-end utilities (kbar, theme toggle, scroll-spy)
