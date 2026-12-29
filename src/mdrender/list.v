@@ -162,7 +162,7 @@ fn (b OpenBlock) next(line string) OpenBlock {
 			html: true
 		}
 	}
-	is_text := text != '' && !text.starts_with('>') && !interrupts_paragraph(text)
+	is_text := text != '' && !interrupts_paragraph(text)
 	return OpenBlock{
 		text:   is_text
 		header: is_text && text.contains('|')
