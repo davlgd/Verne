@@ -15,11 +15,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   still starts one process per block. The HTML is unchanged.
 - A NUL character in a Markdown source is now rendered as U+FFFD, as
   CommonMark requires.
+- A page whose date cannot be read now stops the build, with the file, the
+  key and the value. The date used to be ignored. A page without a date is
+  still valid (#14).
 - A number other than 1 at the start of a line no longer cuts a paragraph
   to open a list, as in CommonMark.
 
 ### Fixed
 
+- A page without a date no longer aborts the build when its theme prints a
+  month name. `format_date` returns an empty string for it, `{% if
+  page.date %}` is false, and it no longer counts in the statistics and
+  the heatmap (#13).
 - List items can hold nested lists, paragraphs, code blocks and quotes, and
   a list starting at another number than 1 keeps it (#17).
 - A wrapped line of a list item no longer has to be indented (#17).

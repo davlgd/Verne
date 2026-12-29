@@ -117,7 +117,7 @@ return a new value.
 | `absurl`              | Prefix a path with the configured `baseURL`; leaves absolute http(s) URLs untouched.     |
 | `markdownify`         | Render Markdown string to HTML.                              |
 | `plainify`            | Strip HTML tags from a string.                               |
-| `format_date(layout)` | Format a `Date` value (Go-style layout, e.g. `"Jan 2, 2006"`). |
+| `format_date(layout)` | Format a `Date` value (Go-style layout, e.g. `"Jan 2, 2006"`). Empty when the page has no date. |
 | `format_number`       | Thousands-separated number.                                  |
 | `printf(fmt, …)`      | Standard `printf` (single-arg form: `value | printf("%02d")`). |
 | `join(sep)`           | Join a list of strings.                                      |
@@ -131,7 +131,7 @@ return a new value.
 | --------- | ------------------------------------------------------------------------------------- |
 | `defined` | The variable exists in the context, even as `none`; a field exists and is not `none`. |
 | `none`    | The value is `none`, or cannot be resolved.                                           |
-| `empty`   | String "", empty list, empty map, or `none`.                                          |
+| `empty`   | String "", empty list, empty map, `none`, or the date of a page without one.          |
 | `string`  | Value is a string.                                                                    |
 | `number`  | Value is an integer.                                                                  |
 | `list`    | Value is a list.                                                                      |
@@ -158,7 +158,7 @@ page.title              string
 page.display_title      string ("" for home, page.title otherwise)
 page.description        string (raw frontmatter description)
 page.meta_description   string (description with fallback rules applied)
-page.date               Date
+page.date               Date (falsy and printed as "" when unset)
 page.lastmod            Date
 page.section            string
 page.layout             string (frontmatter `layout:` override, "" if unset)

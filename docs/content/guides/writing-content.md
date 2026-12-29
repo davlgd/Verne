@@ -29,6 +29,8 @@ Recognised top-level keys:
 - **`date`** — *date.* Drives sort order in date-based sections. Custom
   alias keys can be declared via the top-level `frontmatter:` map in
   `verne.yaml` (e.g. mapping `pubDatetime` to `date` for migrating sites).
+  Written as `2026-04-12` or `2026-04-12T10:00:00Z`; the build stops on a
+  value that is not a valid date. Leave the key out for an undated page.
 - **`tags`** — *string array.* Generates `/tags/<slug>/` index pages and
   per-tag RSS feeds when `taxonomies:` includes a `tags` plural in
   `verne.yaml` (off by default).

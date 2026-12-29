@@ -45,6 +45,10 @@ pub mut:
 	chapter_no      string // hierarchical number from cfg.summary, empty if not in summary
 }
 
+fn (p &Page) has_date() bool {
+	return p.date.month > 0
+}
+
 // load_page reads a Markdown file from disk, parses its YAML frontmatter,
 // renders the body to HTML, and returns the populated Page. Its code blocks are
 // queued in `batch`: `body_html` is complete once `highlight.fill` has run on it.
@@ -98,26 +102,8 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 			else {}
 		}
 	}
-	mut date_str := ''
-	for key in frontmatter_date_keys {
-		if v := doc.meta[key] {
-			date_str = v.str_or('')
-			if date_str != '' {
-				break
-			}
-		}
-	}
-	if date_str == '' {
-		if v := doc.meta['date'] {
-			date_str = v.str_or('')
-		}
-	}
-	if date_str != '' {
-		if t := parse_iso(date_str) {
-			p.date = t
-			p.last_mod = t
-		}
-	}
+	p.date = page_date(doc.meta, frontmatter_date_keys) or { return error('${abs_path}: ${err}') }
+	p.last_mod = p.date
 	p.body_html = mdrender.render(p.body_md, mdrender.Options{ batch: batch })
 	p.base_url_abs = base_url
 	p.toc = mdrender.table_of_contents(p.body_md)
@@ -127,6 +113,34 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 	p.is_section = base == '_index.md'
 	p.rel_url = rel
 	return p
+}
+
+// page_date returns the date of a page: the first of `keys`, then `date`, to
+// hold a value. A page that sets none of them has the zero time.
+fn page_date(meta map[string]yaml.Value, keys []string) !time.Time {
+	mut candidates := keys.clone()
+	candidates << 'date'
+	for key in candidates {
+		v := meta[key] or { continue }
+		text := scalar_text(v) or { return error('`${key}` must be a date, such as 2026-04-12') }
+		if text == '' {
+			continue
+		}
+		return parse_iso(text) or {
+			error('`${key}: ${text}` is not a valid date; write it as 2026-04-12 or 2026-04-12T10:00:00Z')
+		}
+	}
+	return time.Time{}
+}
+
+fn scalar_text(v yaml.Value) ?string {
+	return match v {
+		string { v.trim_space() }
+		bool { v.str() }
+		i64 { v.str() }
+		f64 { v.str() }
+		else { none }
+	}
 }
 
 fn parse_iso(s string) ?time.Time {

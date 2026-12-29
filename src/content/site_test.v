@@ -296,3 +296,54 @@ fn test_build_site_replaces_nul_everywhere() {
 		assert s.contains('\uFFFD')
 	}
 }
+
+fn test_page_date_reads_the_first_key_set() {
+	meta := {
+		'published': yaml.Value('2026-04-12')
+		'date':      yaml.Value('2020-01-01')
+		'empty':     yaml.Value('')
+	}
+	assert page_date(meta, ['empty', 'published'])!.ymmdd() == '2026-04-12'
+	assert page_date(meta, [])!.year == 2020
+	assert page_date(map[string]yaml.Value{}, ['published'])!.month == 0
+}
+
+fn test_page_date_accepts_dates_and_timestamps() {
+	for text in ['2026-04-12', '2026-04-12T10:00:00Z', '2026-04-12T10:00:00+02:00',
+		'2026-04-12 10:00:00'] {
+		d := page_date({
+			'date': yaml.Value(text)
+		}, [])!
+		assert d.ymmdd() == '2026-04-12', text
+	}
+}
+
+fn test_page_date_refuses_what_it_cannot_read() {
+	for value in [yaml.Value('02/01/2026'), yaml.Value('2026-13-45'), yaml.Value('2026-02-30'),
+		yaml.Value('2026-04-12 10:00'), yaml.Value('soon'), yaml.Value(i64(2026)), yaml.Value(true),
+		yaml.Value([yaml.Value('2026-04-12')])] {
+		page_date({
+			'date': value
+		}, []) or {
+			assert err.msg().contains('`date'), err.msg()
+			continue
+		}
+		assert false, 'accepted ${value}'
+	}
+}
+
+fn test_undated_posts_leave_stats_and_heatmap_alone() {
+	dated := &Page{
+		date: time.new(year: 2024, month: 3, day: 1)
+	}
+	undated := &Page{}
+	for posts in [[undated, dated], [dated, undated]] {
+		stats := compute_posts_stats(posts)
+		assert stats.total_posts == 2
+		assert stats.since_year == 2024
+		assert stats.last_post_date.year == 2024
+		assert compute_heatmap(posts).len == 1
+	}
+	assert compute_posts_stats([undated]).uptime_years == 0
+	assert compute_heatmap([undated]).len == 0
+}

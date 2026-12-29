@@ -399,7 +399,7 @@ fn render_value(v Value) string {
 			v.str()
 		}
 		DateValue {
-			v.t.format()
+			to_string(v)
 		}
 		NoneValue {
 			''

@@ -14,8 +14,10 @@
       <h3 class="vbg-card-title">{{ p.title }}</h3>
       <p class="vbg-card-excerpt">{{ p.params.description | default(p.description) }}</p>
       <p class="vbg-card-meta">
+        {%- if p.date %}
         <span>{{ p.date | format_date("Jan 2, 2006") }}</span>
         <span aria-hidden="true">·</span>
+        {%- endif %}
         <span>{{ p.params.read_time | default(p.reading_time) }} min</span>
       </p>
     </div>

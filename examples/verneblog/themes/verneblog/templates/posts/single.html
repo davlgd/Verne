@@ -26,8 +26,10 @@
           {%- endif -%}
         {%- endfor -%}
         <span aria-hidden="true">·</span>
+        {%- if page.date %}
         <span>{{ page.date | format_date("Jan 2, 2006") }}</span>
         <span aria-hidden="true">·</span>
+        {%- endif %}
         <span>{{ page.params.read_time | default(page.reading_time) }} min read</span>
       </p>
 

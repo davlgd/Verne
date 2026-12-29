@@ -1,5 +1,7 @@
 module template
 
+import time
+
 fn render(src string, ctx map[string]template.Value) string {
 	mut e := new()
 	return e.render(src, ctx) or { panic(err) }
@@ -303,4 +305,25 @@ fn test_html_fallback_shortcode_sees_body_as_safe() {
 		panic(err)
 	}
 	assert got == '<div><b>x</b></div>', got
+}
+
+fn test_missing_date_is_falsy_and_prints_nothing() {
+	ctx := {
+		'd': Value(DateValue{})
+	}
+	for src in ['{{ d }}', '{{ d | format_date("Jan 2, 2006") }}',
+		'{{ d | format_date("Monday 2 January 06 15:04") }}', '{% if d %}set{% endif %}'] {
+		assert render(src, ctx) == '', src
+	}
+	assert render('{% if d is empty %}none{% endif %}', ctx) == 'none'
+	assert render('{{ d | default("undated") }}', ctx) == 'undated'
+}
+
+fn test_date_is_truthy_and_formatted() {
+	ctx := {
+		'd': Value(DateValue{
+			t: time.new(year: 2026, month: 1, day: 2)
+		})
+	}
+	assert render('{% if d %}{{ d | format_date("Jan 2, 2006") }}{% endif %}', ctx) == 'Jan 2, 2026'
 }
