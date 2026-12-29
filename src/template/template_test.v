@@ -102,12 +102,31 @@ fn test_condition_operators() {
 	mut ctx := map[string]Value{}
 	ctx['xs'] = Value([Value('a'), Value('b')])
 	ctx['i'] = Value(i64(1))
+	mut m := map[string]Value{}
+	m['a'] = Value('x')
+	ctx['m'] = Value(m)
 	for c in [
 		CondCase{'xs[1] == "b"', 'Y'},
 		CondCase{'xs[i] == "b"', 'Y'},
+		CondCase{'m.a is defined', 'Y'},
+		CondCase{'m.gone is defined', 'N'},
+		CondCase{'m.gone is none', 'Y'},
+		CondCase{'m.a is not none', 'Y'},
+		CondCase{'m.gone is empty', 'Y'},
+		CondCase{'xs is not empty', 'Y'},
+		CondCase{'m.a is string', 'Y'},
+		CondCase{'i is not string', 'Y'},
+		CondCase{'i is number', 'Y'},
+		CondCase{'m.a is number', 'N'},
+		CondCase{'xs is list', 'Y'},
+		CondCase{'m is list', 'N'},
+		CondCase{'m is map', 'Y'},
+		CondCase{'xs is map', 'N'},
 		CondCase{'i < 1', 'N'},
 		CondCase{'i <= 1', 'Y'},
 		CondCase{'2 > i', 'Y'},
+		CondCase{'i > 1', 'N'},
+		CondCase{'i >= 1', 'Y'},
 		CondCase{'i >= 2', 'N'},
 		CondCase{'not i == 2', 'Y'},
 		CondCase{'i == 1 and i < 2', 'Y'},
