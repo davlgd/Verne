@@ -3,10 +3,11 @@ module highlight
 import os
 import time
 
-const work_dir = os.join_path(os.temp_dir(), 'verne-batch-${os.getpid()}')
+const site_root = os.join_path(os.temp_dir(), 'verne-batch-${os.getpid()}')
+const work_dir = os.join_path(site_root, work_path)
 
 fn testsuite_end() {
-	os.rmdir_all(work_dir) or {}
+	os.rmdir_all(site_root) or {}
 }
 
 fn test_batch_gives_the_same_html_as_one_run_per_block() {
@@ -26,7 +27,7 @@ fn test_batch_gives_the_same_html_as_one_run_per_block() {
 		html += batch.add(c.code, c.lang) + '<p>next</p>'
 		want += run(c.code, c.lang, Options{})! + '<p>next</p>'
 	}
-	assert fill(html, batch.run(Options{}, work_dir)) == want
+	assert fill(html, batch.run(Options{}, site_root)) == want
 }
 
 fn test_fill_leaves_other_text_alone() {
@@ -70,7 +71,7 @@ fn test_batch_keeps_the_order_past_one_process() {
 	for i in 0 .. max_files_per_run + 2 {
 		batch.add('block${i}x', 'bash')
 	}
-	html := batch.run(Options{}, work_dir)
+	html := batch.run(Options{}, site_root)
 	assert html.len == max_files_per_run + 2
 	for i, block in html {
 		assert block.contains('block${i}x'), 'block ${i}: ${block}'
@@ -102,21 +103,55 @@ fn test_batch_retries_one_by_one_when_a_grouped_run_fails() {
 	mut batch := Batch{}
 	batch.add('one', 'bash')
 	batch.add('two', 'bash')
-	html := batch.run(Options{}, work_dir)
+	html := batch.run(Options{}, site_root)
 	assert html.map(it.contains('class="chroma"')) == [true, true]
 	assert html[0].contains('one') && html[1].contains('two')
 }
 
-fn test_batch_removes_only_old_leftovers() {
-	old := os.join_path(work_dir, 'old')
-	recent := os.join_path(work_dir, 'recent')
-	os.mkdir_all(old)!
-	os.mkdir_all(recent)!
-	os.write_file(os.join_path(old, '0'), 'code')!
+// aged_dir creates a directory holding one file, old enough to be a leftover.
+fn aged_dir(path string) ! {
+	os.mkdir_all(path)!
+	os.write_file(os.join_path(path, '0'), 'code')!
 	before := int(time.now().unix()) - leftover_age_s - 60
-	os.utime(old, before, before)!
-	Batch{}.run(Options{}, work_dir)
+	os.utime(path, before, before)!
+}
+
+fn test_batch_removes_only_old_leftovers() {
+	old := os.join_path(work_dir, '12-345')
+	foreign := os.join_path(work_dir, 'notes')
+	recent := os.join_path(work_dir, '12-346')
+	aged_dir(old)!
+	aged_dir(foreign)!
+	os.mkdir_all(recent)!
+	Batch{}.run(Options{}, site_root)
 	assert !os.exists(old)
+	assert os.exists(os.join_path(foreign, '0'))
 	assert os.exists(recent)
+	os.rmdir_all(foreign)!
 	os.rmdir_all(recent)!
+}
+
+fn test_batch_never_cleans_through_a_link() {
+	$if windows {
+		return
+	}
+	base := os.join_path(os.temp_dir(), 'verne-links-${os.getpid()}')
+	defer {
+		os.rmdir_all(base) or {}
+	}
+	outside := os.join_path(base, 'outside')
+	kept := os.join_path(outside, '12-345', '0')
+	// The cache, the work directory, then an entry of it links outside.
+	for i, link in ['.cache', work_path, os.join_path(work_path, '12-345')] {
+		aged_dir(os.dir(kept))!
+		os.mkdir_all(os.join_path(outside, 'highlight'))!
+		aged_dir(os.join_path(outside, 'highlight', '12-345'))!
+		root := os.join_path(base, 'site${i}')
+		path := os.join_path(root, link)
+		os.mkdir_all(os.dir(path))!
+		os.symlink(if i == 2 { os.dir(kept) } else { outside }, path)!
+		Batch{}.run(Options{}, root)
+		assert os.exists(kept), link
+		assert os.exists(os.join_path(outside, 'highlight', '12-345', '0')), link
+	}
 }

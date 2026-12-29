@@ -117,6 +117,8 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 			p.last_mod = t
 		}
 	}
+	// The table of contents, plain text and llms output read the source too.
+	p.body_md = p.body_md.replace('\x00', '\uFFFD')
 	p.body_html = mdrender.render(p.body_md, mdrender.Options{ batch: batch })
 	p.base_url_abs = base_url
 	p.toc = mdrender.table_of_contents(p.body_md)

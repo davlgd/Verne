@@ -26,6 +26,9 @@ const max_files_per_run = 500
 const mark_open = '\x00code:'
 const mark_close = '\x00'
 
+// Where the files chroma reads are written, relative to the site.
+const work_path = os.join_path('.cache', 'highlight')
+
 // An interrupted build cannot remove its files. Later builds do, once the
 // files are too old to belong to a build still running.
 const leftover_age_s = 3600
@@ -41,9 +44,10 @@ pub fn (mut b Batch) add(code string, lang string) string {
 
 // run highlights the queued blocks and returns their HTML in `add` order,
 // identical to what the `run` function gives for each of them. chroma reads the
-// blocks from files in `work_dir`, which must belong to the site.
-pub fn (b &Batch) run(opts Options, work_dir string) []string {
-	remove_leftovers(work_dir)
+// blocks from files under the cache of the site at `root`.
+pub fn (b &Batch) run(opts Options, root string) []string {
+	work_dir := os.join_path(root, work_path)
+	remove_leftovers(root)
 	mut html := []string{len: b.blocks.len}
 	mut by_lang := map[string][]int{}
 	for i, block in b.blocks {
@@ -104,13 +108,37 @@ fn (b &Batch) run_files(ids []int, lang string, opts Options, work_dir string) !
 	return split_blocks(out, ids.len)!
 }
 
-fn remove_leftovers(work_dir string) {
+// remove_leftovers deletes the files of interrupted builds. A site repository
+// may ship `.cache/` as a link or fill it with anything, so this only acts on a
+// cache that really is inside the site, only on directories named by
+// `run_files`, and never recursively.
+fn remove_leftovers(root string) {
+	work_dir := os.join_path(root, work_path)
+	if os.real_path(work_dir) != os.join_path(os.real_path(root), work_path) {
+		return
+	}
 	for name in os.ls(work_dir) or { return } {
 		dir := os.join_path(work_dir, name)
-		if time.now().unix() - os.file_last_mod_unix(dir) > leftover_age_s {
-			os.rmdir_all(dir) or {}
+		if !is_run_name(name) || os.is_link(dir)
+			|| time.now().unix() - os.file_last_mod_unix(dir) <= leftover_age_s {
+			continue
 		}
+		for file in os.ls(dir) or { continue } {
+			os.rm(os.join_path(dir, file)) or {}
+		}
+		os.rmdir(dir) or {}
 	}
+}
+
+// is_run_name reports whether `name` has the `<pid>-<nanoseconds>` form of the
+// directories `run_files` creates.
+fn is_run_name(name string) bool {
+	pid, ns := name.split_once('-') or { return false }
+	return is_digits(pid) && is_digits(ns)
+}
+
+fn is_digits(s string) bool {
+	return s != '' && s.bytes().all(it.is_digit())
 }
 
 // split_blocks cuts chroma's output for `count` files back into blocks.

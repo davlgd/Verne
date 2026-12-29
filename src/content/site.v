@@ -96,7 +96,7 @@ pub fn build_site(cfg config.Config) !&Site {
 	}
 	mut batch := &highlight.Batch{}
 	site.walk(content_dir, '', mut batch)!
-	blocks := batch.run(highlight.Options{}, os.join_path(root, '.cache', 'highlight'))
+	blocks := batch.run(highlight.Options{}, root)
 	for mut p in site.pages {
 		p.body_html = highlight.fill(p.body_html, blocks)
 	}

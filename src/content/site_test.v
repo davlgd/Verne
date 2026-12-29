@@ -281,3 +281,18 @@ fn test_build_site_puts_every_code_block_in_its_page() {
 	}
 	assert checked == 2
 }
+
+fn test_build_site_replaces_nul_everywhere() {
+	root := os.join_path(os.temp_dir(), 'verne-nul-site-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.mkdir_all(os.join_path(root, 'content'))!
+	os.write_file(os.join_path(root, 'content', 'a.md'), '---\ntitle: nul\n---\n\n## x\x00y\n\ntext \x00 end\n')!
+	site := build_site(config.Config{ root: root })!
+	page := site.pages.filter(it.title == 'nul')[0]
+	for s in [page.body_md, page.body_html, page.toc, page.plain] {
+		assert !s.contains('\x00')
+		assert s.contains('\uFFFD')
+	}
+}
