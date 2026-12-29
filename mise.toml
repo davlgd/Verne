@@ -13,6 +13,7 @@ run = "v -o verne src/"
 
 [tasks.prod]
 description = "Build the verne binary (production)"
+wait_for = ["fmt"]
 run = "v -prod -o verne src/"
 
 [tasks.fmt]
@@ -21,10 +22,12 @@ run = "v fmt -w ."
 
 [tasks.vet]
 description = "Run v vet (style/lint) on the source tree"
+wait_for = ["fmt"]
 run = "v vet src/"
 
 [tasks.test]
 description = "Run all module tests"
+wait_for = ["fmt"]
 run = "v test src/"
 
 [tasks.prepare]
