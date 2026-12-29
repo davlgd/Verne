@@ -30,7 +30,9 @@ Recognised top-level keys:
   alias keys can be declared via the top-level `frontmatter:` map in
   `verne.yaml` (e.g. mapping `pubDatetime` to `date` for migrating sites).
   Written as `2026-04-12` or `2026-04-12T10:00:00Z`; the build stops on a
-  value that is not a valid date. Leave the key out for an undated page.
+  value that is not a valid date. Leave the key out for an undated page. A
+  time without an offset is in UTC; with one (`+02:00`), the sitemap, the
+  feeds and the JSON-LD convert it to UTC.
 - **`tags`** — *string array.* Generates `/tags/<slug>/` index pages and
   per-tag RSS feeds when `taxonomies:` includes a `tags` plural in
   `verne.yaml` (off by default). Tags that differ only by case (`Blog`,
@@ -39,7 +41,9 @@ Recognised top-level keys:
   and `web-dev`, or when a tag is empty or has no letter or digit. Quote a
   tag that YAML reads as something else than text: `"1.10"`, `"on"`,
   `"null"`. Write one `- tag` per line: `tags: [go, rust]` stops the build.
-- **`lastmod`** — *date.* Optional last-modified timestamp.
+- **`lastmod`** — *date, default `date`.* Last change of the page, for the
+  sitemap, the feeds and the JSON-LD. Written like `date`, which replaces
+  it when it is later.
 - **`llms`** — *bool or `"optional"`, default `true`.* Controls how the
   page appears in the [llmstxt.org](https://llmstxt.org/) outputs.
   - `false` skips the page entirely (no `.html.md` twin, absent from

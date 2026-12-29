@@ -382,3 +382,14 @@ fn test_date_is_truthy_and_formatted() {
 	}
 	assert render('{% if d %}{{ d | format_date("Jan 2, 2006") }}{% endif %}', ctx) == 'Jan 2, 2026'
 }
+
+fn test_format_date_converts_to_utc_when_it_prints_a_zone() {
+	date := time.parse_iso8601('2026-01-02T01:30:00+02:00')!
+	assert format_date(date, rfc3339) == '2026-01-01T23:30:00Z'
+	assert format_date(date, rfc1123) == 'Thu, 01 Jan 2026 23:30:00 +0000'
+	assert format_date(date, '2 Jan 15:04 MST') == '1 Jan 23:30 UTC'
+	assert format_date(date, '2006-01-02T15:04:05Z') == '2026-01-01T23:30:00Z'
+	assert format_date(date, '15:04 -07:00') == '23:30 +00:00'
+	assert format_date(date, '2 Jan 15:04') == '2 Jan 01:30'
+	assert format_date(time.parse_iso8601('0026-01-02')!, rfc3339) == '0026-01-02T00:00:00Z'
+}

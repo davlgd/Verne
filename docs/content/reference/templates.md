@@ -117,7 +117,7 @@ return a new value.
 | `absurl`              | Prefix a path with the configured `baseURL`; leaves absolute http(s) URLs untouched.     |
 | `markdownify`         | Render Markdown string to HTML.                              |
 | `plainify`            | Strip HTML tags from a string.                               |
-| `format_date(layout)` | Format a `Date` value (Go-style layout, e.g. `"Jan 2, 2006"`). Empty when the page has no date. |
+| `format_date(layout)` | Format a `Date` value (Go-style layout, e.g. `"Jan 2, 2006"`). Empty when the page has no date. A layout that prints the zone (`MST`, `-0700`, `-07:00`, `Z`) converts to UTC. |
 | `format_number`       | Thousands-separated number.                                  |
 | `printf(fmt, …)`      | Standard `printf` (single-arg form: `value | printf("%02d")`). |
 | `join(sep)`           | Join a list of strings.                                      |
@@ -159,7 +159,8 @@ page.display_title      string ("" for home, page.title otherwise)
 page.description        string (raw frontmatter description)
 page.meta_description   string (description with fallback rules applied)
 page.date               Date (falsy and printed as "" when unset)
-page.lastmod            Date (same as page.date; falsy and printed as "" when unset)
+page.lastmod            Date (frontmatter `lastmod:`, page.date when unset or
+                        when page.date is later; printed as "" on tag pages)
 page.section            string
 page.layout             string (frontmatter `layout:` override, "" if unset)
 page.permalink          string

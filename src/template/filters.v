@@ -138,10 +138,7 @@ fn fn_format_date(v Value, args []Value) !Value {
 		}
 	}
 
-	if is_missing_date(t) {
-		return Value('')
-	}
-	return Value(format_go(t, layout))
+	return Value(format_date(t, layout))
 }
 
 fn fn_format_number(v Value, _ []Value) !Value {
@@ -423,9 +420,22 @@ fn must_int(v Value) !int {
 	return error('expected integer, got ${type_name(v)}')
 }
 
-// format_go: minimal Go-style date formatter (the subset used by themes).
-// Layouts use the Go reference time `Mon Jan 2 15:04:05 MST 2006`.
-fn format_go(t time.Time, layout string) string {
+// rfc3339 and rfc1123 are the layouts of the dates that programs read, in the
+// sitemap, the JSON-LD and the feeds.
+pub const rfc3339 = '2006-01-02T15:04:05Z07:00'
+pub const rfc1123 = 'Mon, 02 Jan 2006 15:04:05 -0700'
+
+// format_date writes a date after a Go-style layout (the subset used by themes),
+// whose reference is `Mon Jan 2 15:04:05 MST 2006`, or an empty string when the
+// date is missing.
+pub fn format_date(date time.Time, layout string) string {
+	if is_missing_date(date) {
+		return ''
+	}
+	// The zone is always written as UTC. Other layouts keep the day and the hour
+	// that the author wrote.
+	has_zone := ['Z', '-0700', '-07:00', 'MST'].any(layout.contains(it))
+	t := if has_zone { time.unix(date.unix()) } else { date }
 	mut out := strings.new_builder(layout.len)
 	mut i := 0
 	for i < layout.len {
@@ -444,13 +454,18 @@ fn format_go(t time.Time, layout string) string {
 			i += 6
 			continue
 		}
+		if i + 6 <= layout.len && layout[i..i + 6] == '-07:00' {
+			out.write_string('+00:00')
+			i += 6
+			continue
+		}
 		if i + 5 <= layout.len && layout[i..i + 5] == '-0700' {
 			out.write_string('+0000')
 			i += 5
 			continue
 		}
 		if i + 4 <= layout.len && layout[i..i + 4] == '2006' {
-			out.write_string(t.year.str())
+			out.write_string('${t.year:04d}')
 			i += 4
 			continue
 		}

@@ -9,8 +9,12 @@ and JSON.
 
 ## Dates
 
-`page.date` is a `Date` value. Use Go-style layouts (the same as Go's
-`time.Format`):
+`page.date` is a `Date` value. Layouts follow Go's `time.Format`, with a
+subset of its elements: `2006`, `06`, `January`, `Jan`, `01`, `1`, `02`,
+`2`, `Monday`, `Mon`, `15`, `04`, `05`, `MST`, `-0700`, `-07:00` and
+`Z07:00`. Anything else is copied as is: there is no 12-hour clock (`3`,
+`PM`). Unlike in Go, a layout that prints the zone (`MST`, `-0700`,
+`-07:00`, `Z`) converts the date to UTC.
 
 ```jinja
 {{ page.date | format_date("Jan 2, 2006") }}    {# May 4, 2026          #}
