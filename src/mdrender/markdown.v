@@ -337,8 +337,8 @@ fn fallback_code_block(code string, lang string) string {
 }
 
 // fence_open_len returns the length of the opening fence run on `line`
-// (3+ identical backticks or tildes after at most three leading spaces),
-// or 0 if the line isn't a fence opener.
+// (3+ identical backticks or tildes), or 0 if the line isn't a fence opener.
+// Any indentation is accepted: a caller that limits it has to check it.
 fn fence_open_len(line string) int {
 	t := line.trim_left(' ')
 	if t.len < 3 {

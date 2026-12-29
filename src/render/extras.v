@@ -255,7 +255,7 @@ fn summary_html(html string) string {
 			continue
 		}
 		mut end := i + 1
-		for end < html.len && html[end] !in [` `, `>`, `<`, `\n`] {
+		for end < html.len && html[end] !in [` `, `\t`, `>`, `<`, `\n`] {
 			end++
 		}
 		tag := html[i + 1..end].to_lower()
@@ -267,11 +267,14 @@ fn summary_html(html string) string {
 		if tag == '/p' {
 			paragraphs++
 		} else if tag.starts_with('/') && tag[1..] in containers {
-			depth--
+			// As in browsers, a closing tag without an opening one is ignored.
+			if depth > 0 {
+				depth--
+			}
 		} else {
 			continue
 		}
-		if paragraphs >= 2 && depth <= 0 && i < html.len {
+		if paragraphs >= 2 && depth == 0 && i < html.len {
 			return html[..i + 1]
 		}
 	}
@@ -290,8 +293,8 @@ fn absolutize_urls(html string, base_url string) string {
 	return out
 }
 
-// encode_non_ascii percent-encodes the characters that sitemaps and feeds do not
-// accept in a URL, and leaves the rest of it alone.
+// encode_non_ascii percent-encodes the non-ASCII characters that follow the host
+// of a URL. ASCII is left alone, even a space, which is not valid in a URL either.
 fn encode_non_ascii(url string) string {
 	if url.is_ascii() {
 		return url
