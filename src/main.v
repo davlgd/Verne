@@ -1989,12 +1989,17 @@ fn (h FileHandler) handle(req http.Request) http.Response {
 	if os.is_dir(full) {
 		full = os.join_path(full, 'index.html')
 	}
-	if !os.exists(full) {
-		return http.new_response(
-			status: .not_found
-			body:   '404 not found'
-			header: text_header()
-		)
+	mut status := http.Status.ok
+	if !os.is_file(full) {
+		status = .not_found
+		full = os.join_path(h.root, '404.html')
+		if !os.is_file(full) {
+			return http.new_response(
+				status: status
+				body:   '404 not found'
+				header: text_header()
+			)
+		}
 	}
 	body := os.read_file(full) or {
 		return http.new_response(
@@ -2009,13 +2014,13 @@ fn (h FileHandler) handle(req http.Request) http.Response {
 		mut header := header_for(full)
 		header.add(.cache_control, 'no-store')
 		return http.new_response(
-			status: .ok
+			status: status
 			body:   inject_livereload(body)
 			header: header
 		)
 	}
 	return http.new_response(
-		status: .ok
+		status: status
 		body:   body
 		header: header_for(full)
 	)

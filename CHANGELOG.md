@@ -94,6 +94,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A file in the `static/` directory of the site now replaces the file of the
+  theme that has the same path. It was the other way round (#27).
+- `verne server` answers an unknown address with the `404.html` page of the
+  site, when there is one, instead of a plain text (#39).
 - A `baseURL` without its trailing slash no longer gives broken addresses in
   the feeds and in `robots.txt`: the slash is added, also in
   `site.base_url`.

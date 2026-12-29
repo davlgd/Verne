@@ -348,6 +348,49 @@ fn test_pages_never_overwrite_each_other() {
 	}
 }
 
+fn test_static_files_of_the_site_replace_those_of_the_theme() {
+	root := os.join_path(os.temp_dir(), 'verne-static-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	write_site(root, {
+		'a': ''
+	})
+	for path, text in {
+		'themes/t/static/img/a.svg': 'theme'
+		'themes/t/static/img/b.svg': 'theme'
+		'static/img/a.svg':          'site'
+		'static/c.svg':              'site'
+	} {
+		full := os.join_path(root, path)
+		os.mkdir_all(os.dir(full))!
+		os.write_file(full, text)!
+	}
+	// A package manager may install the files of a theme read-only.
+	os.chmod(os.join_path(root, 'themes/t/static/img/a.svg'), 0o444)!
+	build(root, 'https://example.com/')!
+	for path, want in {
+		'img/a.svg': 'site'
+		'img/b.svg': 'theme'
+		'c.svg':     'site'
+	} {
+		assert os.read_file(os.join_path(root, 'public', path))! == want, path
+	}
+
+	// A file and a directory with the same name, in one order then the other.
+	for file, dir in {
+		'themes/t/static/x': 'static/x'
+		'static/y':          'themes/t/static/y'
+	} {
+		os.write_file(os.join_path(root, file), '')!
+		os.mkdir(os.join_path(root, dir))!
+		mut message := ''
+		build(root, 'https://example.com/') or { message = err.msg() }
+		assert message.contains('named `${os.file_name(file)}`'), message
+		os.rm(os.join_path(root, file))!
+	}
+}
+
 fn test_drafts_and_scheduled_pages() {
 	root := os.join_path(os.temp_dir(), 'verne-drafts-${os.getpid()}')
 	defer {
