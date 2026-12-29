@@ -53,7 +53,8 @@ Verne ships its own CommonMark renderer covering the common 90 %:
 - **emphasis** and *italics*
 - `inline code` and fenced code blocks (` ``` `)
 - block quotes (with the GitHub-alert callout extension below)
-- numbered and bulleted lists, including nested
+- numbered and bulleted lists, including nested; indent paragraphs, code
+  blocks and nested lists under an item by at least two spaces
 - inline links (`[text](url)`) and autolinks (`<http://…>`)
 - horizontal rules (`---` / `***` / `___`)
 - pipe tables (GFM syntax: header, separator, body)

@@ -17,8 +17,9 @@
 // Limits:
 //   - no setext headings (=== / ---)
 //   - no reference-style links
-//   - one nesting level for blockquotes/lists is the tested baseline; deeper
-//     nesting works but is not fuzz-tested
+//   - no indented code blocks
+//   - a blank line between two items does not wrap them in `<p>`; one between
+//     two blocks of the same item does
 module mdrender
 
 import strings
@@ -43,21 +44,33 @@ pub fn render(src string, opts Options) string {
 }
 
 struct Renderer {
-	opts Options
+	opts       Options
+	in_item    bool // rendering the content of a list item
+	list_depth int
 mut:
-	out strings.Builder = strings.new_builder(1024)
+	out        strings.Builder = strings.new_builder(1024)
+	paragraphs []ParagraphSpan // set in list items only
+	loose      bool            // a blank line separates two blocks
 }
 
 fn (mut r Renderer) render(src string) string {
 	// CommonMark requires replacing NUL, and highlight.Batch marks rely on it.
-	lines := src.replace('\r\n', '\n').replace('\x00', '\uFFFD').split('\n')
+	return r.render_lines(src.replace('\r\n', '\n').replace('\x00', '\uFFFD').split('\n'))
+}
+
+fn (mut r Renderer) render_lines(lines []string) string {
 	mut i := 0
+	mut gap := false
 	for i < lines.len {
 		line := lines[i]
 		trimmed := line.trim_space()
 		if trimmed == '' {
+			gap = r.out.len > 0
 			i++
 			continue
+		}
+		if gap {
+			r.loose = true
 		}
 		if is_hr(trimmed) {
 			r.out.write_string('<hr>\n')
@@ -77,15 +90,15 @@ fn (mut r Renderer) render(src string) string {
 			i = r.blockquote(lines, i)
 			continue
 		}
-		if is_ul_marker(line) {
-			i = r.list(lines, i, false)
-			continue
+		if r.list_depth < max_list_depth {
+			if marker := list_marker(line) {
+				i = r.list(lines, i, marker)
+				continue
+			}
 		}
-		if is_ol_marker(line) {
-			i = r.list(lines, i, true)
-			continue
-		}
-		if r.opts.allow_html && line.len > 0 && line[0] == `<` && is_html_block_start(line) {
+		// The first line of a list item is text: `- <kbd>K</kbd> *opens* it`.
+		is_item_text := r.in_item && i == 0
+		if r.opts.allow_html && !is_item_text && is_html_block_start(line) {
 			i = r.html_block(lines, i)
 			continue
 		}
@@ -139,32 +152,6 @@ fn atx_level(line string) ?int {
 	return level
 }
 
-fn is_ul_marker(line string) bool {
-	t := line.trim_left(' \t')
-	return t.len >= 2 && (t[0] == `-` || t[0] == `*` || t[0] == `+`) && t[1] == ` `
-}
-
-fn is_ol_marker(line string) bool {
-	t := line.trim_left(' \t')
-	mut i := 0
-	for i < t.len && t[i] >= `0` && t[i] <= `9` {
-		i++
-	}
-	if i == 0 || i > 9 {
-		return false
-	}
-	if i >= t.len {
-		return false
-	}
-	if t[i] != `.` && t[i] != `)` {
-		return false
-	}
-	if i + 1 >= t.len || t[i + 1] != ` ` {
-		return false
-	}
-	return true
-}
-
 fn (mut r Renderer) heading(line string, level int) {
 	body := line.trim_left('#').trim_left(' \t').trim_right(' #\t')
 	slug := slugify_heading(body)
@@ -216,7 +203,7 @@ pub fn table_of_contents(src string) string {
 	for i < lines.len {
 		l := lines[i]
 		t := l.trim_left(' ')
-		if t.starts_with('```') || t.starts_with('~~~') {
+		if fence_open_len(t) > 0 {
 			in_fence = !in_fence
 			i++
 			continue
@@ -263,6 +250,7 @@ fn plain_inline(s string) string {
 
 fn (mut r Renderer) fence(lines []string, start int) int {
 	open := lines[start].trim_left(' ')
+	open_indent := lines[start].len - open.len
 	marker := open[0]
 	mut open_len := 0
 	for open_len < open.len && open[open_len] == marker {
@@ -281,7 +269,7 @@ fn (mut r Renderer) fence(lines []string, start int) int {
 		if buf.len > 0 {
 			buf.write_string('\n')
 		}
-		buf.write_string(l)
+		buf.write_string(dedent(l, open_indent))
 		i++
 	}
 	code := buf.str()
@@ -368,7 +356,8 @@ fn fence_open_len(line string) int {
 	for n < t.len && t[n] == c {
 		n++
 	}
-	if n < 3 {
+	// "```a``` b" is a line of text with inline code.
+	if n < 3 || (c == `\`` && t[n..].contains('`')) {
 		return 0
 	}
 	return n
@@ -457,7 +446,8 @@ fn (mut r Renderer) blockquote(lines []string, start int) int {
 		r.out.write_string('<blockquote>\n')
 	}
 	mut inner := Renderer{
-		opts: r.opts
+		opts:       r.opts
+		list_depth: r.list_depth
 	}
 	r.out.write_string(inner.render(buf.str()))
 	r.out.write_string('</blockquote>\n')
@@ -490,79 +480,6 @@ fn callout_default_title(kind string) string {
 	}
 }
 
-fn (mut r Renderer) list(lines []string, start int, ordered bool) int {
-	tag := if ordered { 'ol' } else { 'ul' }
-	r.out.write_string('<')
-	r.out.write_string(tag)
-	r.out.write_string('>\n')
-	mut i := start
-	for i < lines.len {
-		line := lines[i]
-		if line.trim_space() == '' {
-			// blank line: peek next; end list if next is non-list
-			if i + 1 >= lines.len {
-				i++
-				break
-			}
-			next := lines[i + 1]
-			if !(if ordered {
-				is_ol_marker(next)
-			} else {
-				is_ul_marker(next)
-			}) && !next.starts_with('  ') && !next.starts_with('\t') {
-				i++
-				break
-			}
-			i++
-			continue
-		}
-		if (ordered && !is_ol_marker(line)) || (!ordered && !is_ul_marker(line)) {
-			break
-		}
-		mut content := strings.new_builder(64)
-		// strip the marker
-		t := line.trim_left(' \t')
-		body := if ordered {
-			mut j := 0
-			for j < t.len && t[j] >= `0` && t[j] <= `9` {
-				j++
-			}
-			t[j + 2..] // skip "." or ")" then space
-		} else {
-			t[2..]
-		}
-		content.write_string(body)
-		// gather indented continuations
-		i++
-		for i < lines.len {
-			c := lines[i]
-			if c.starts_with('  ') || c.starts_with('\t') {
-				content.write_string('\n')
-				content.write_string(c.trim_left(' \t'))
-				i++
-			} else {
-				break
-			}
-		}
-		r.out.write_string('<li>')
-		inner := content.str()
-		if inner.contains('\n\n') {
-			mut sub := Renderer{
-				opts: r.opts
-			}
-			r.out.write_string('\n')
-			r.out.write_string(sub.render(inner))
-		} else {
-			r.out.write_string(render_inline(inner, r.opts))
-		}
-		r.out.write_string('</li>\n')
-	}
-	r.out.write_string('</')
-	r.out.write_string(tag)
-	r.out.write_string('>\n')
-	return i
-}
-
 fn (mut r Renderer) paragraph(lines []string, start int) int {
 	mut buf := strings.new_builder(256)
 	mut i := start
@@ -571,7 +488,7 @@ fn (mut r Renderer) paragraph(lines []string, start int) int {
 		if l.trim_space() == '' {
 			break
 		}
-		if atx_level(l) != none || l.starts_with('```') || l.starts_with('~~~') || is_ul_marker(l) || is_ol_marker(l) || l.starts_with('> ') || is_hr(l.trim_space()) {
+		if i > start && interrupts_paragraph(l) {
 			break
 		}
 		if buf.len > 0 {
@@ -580,10 +497,31 @@ fn (mut r Renderer) paragraph(lines []string, start int) int {
 		buf.write_string(l)
 		i++
 	}
+	text := render_inline(buf.str(), r.opts)
+	if r.in_item {
+		begin := r.out.len
+		r.out.write_string(text)
+		r.paragraphs << ParagraphSpan{
+			start: begin
+			end:   r.out.len
+		}
+		r.out.write_string('\n')
+		return i
+	}
 	r.out.write_string('<p>')
-	r.out.write_string(render_inline(buf.str(), r.opts))
+	r.out.write_string(text)
 	r.out.write_string('</p>\n')
 	return i
+}
+
+fn interrupts_paragraph(line string) bool {
+	if atx_level(line) != none || (indent_of(line) < 4 && fence_open_len(line) > 0) || line.starts_with('> ')
+		|| is_hr(line.trim_space()) {
+		return true
+	}
+	marker := list_marker(line) or { return false }
+	// As in CommonMark, so that a line of prose may start with `2024. `.
+	return !marker.ordered || marker.number == 1
 }
 
 // is_table_separator reports whether `line` is a GFM table delimiter row
@@ -733,7 +671,7 @@ fn is_html_block_start(line string) bool {
 	if line.len < 2 {
 		return false
 	}
-	if line[0] != `<` {
+	if line[0] != `<` || autolink_end(line, 0) != none {
 		return false
 	}
 	c := line[1]
@@ -777,7 +715,7 @@ fn render_inline(src string, opts Options) string {
 				end := find_code_close(bytes, i)
 				if end > i {
 					out.write_string('<code>')
-					out.write_string(escape_html(bytes[i + 1..end]))
+					out.write_string(escape_html(code_span_text(bytes[i..end + 1])))
 					out.write_string('</code>')
 					i = end + 1
 					continue
@@ -930,6 +868,20 @@ fn render_inline(src string, opts Options) string {
 
 fn is_punct(c u8) bool {
 	return (c >= 33 && c <= 47) || (c >= 58 && c <= 64) || (c >= 91 && c <= 96) || (c >= 123 && c <= 126)
+}
+
+// code_span_text strips the backticks around `span`, whatever their number, then
+// the space on each side that lets the code itself hold backticks.
+fn code_span_text(span string) string {
+	mut run := 0
+	for run < span.len && span[run] == `\`` {
+		run++
+	}
+	text := span[run..span.len - run]
+	if text.starts_with(' ') && text.ends_with(' ') && text.trim_space() != '' {
+		return text[1..text.len - 1]
+	}
+	return text
 }
 
 fn find_code_close(s string, start int) int {
@@ -1170,7 +1122,7 @@ pub fn plain(src string) string {
 	mut in_fence := false
 	lines := src.replace('\r\n', '\n').split('\n')
 	for line in lines {
-		if line.trim_left(' ').starts_with('```') || line.trim_left(' ').starts_with('~~~') {
+		if fence_open_len(line) > 0 {
 			in_fence = !in_fence
 			continue
 		}
