@@ -116,7 +116,7 @@ return a new value.
 | `relurl`              | Normalise to a site-root-relative path (`/foo`); leaves absolute http(s) URLs untouched. |
 | `absurl`              | Prefix a path with the configured `baseURL`; leaves absolute http(s) URLs untouched.     |
 | `markdownify`         | Render Markdown string to HTML.                              |
-| `plainify`            | Strip HTML tags from a string.                               |
+| `plainify`            | Strip HTML tags from a string. Do not use it on `page.plain`, which is already text: a `<` in it is one that the page shows. Print it without `safe`. |
 | `format_date(layout)` | Format a `Date` value (Go-style layout, e.g. `"Jan 2, 2006"`). Empty when the page has no date. A layout that prints the zone (`MST`, `-0700`, `-07:00`, `Z`) converts to UTC. |
 | `format_number`       | Thousands-separated number. Only a text loses its fraction.  |
 | `printf(fmt, …)`      | Standard `printf` (single-arg form: `value | printf("%02d")`). |

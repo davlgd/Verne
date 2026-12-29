@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Strikethrough in Markdown: `~~text~~` is rendered as `<del>` (#40).
+
 ### Changed
 
 - Builds of sites with many code blocks are much faster: the code blocks of
@@ -64,6 +68,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Emphasis follows the rules of CommonMark: an underscore inside a word is
+  text (`snake_case_name`), and nested or adjacent `*`, `**` and `***` are
+  matched as expected (#18).
+- The address of a link or an image can hold balanced parentheses, as many
+  Wikipedia pages do: `[V](https://en.wikipedia.org/wiki/V_(lang))`. A title
+  can also be written between parentheses, or on the next line (#19).
+- The ids of headings keep the letters of every alphabet, and two headings of
+  the same Markdown text never share one: the next ones get a `-1`, `-2`…
+  suffix. Each use of `markdownify` is a text of its own. A heading without
+  any letter or digit gets `section`. The first heading with a given ASCII id
+  keeps it. Links to the other headings may have to be updated: `## Café` was
+  `#caf` and is now `#café` (#20).
+- The table of contents shows the text of a heading without its Markdown
+  markers, and `## C#` keeps its last `#`.
+- `page.plain`, and so the word count and the reading time, is the text that
+  the page shows: it keeps the `_` and `*` that are text (`authorized_keys`),
+  and leaves out the bars of tables, the rules, the markers of callouts, HTML
+  tags, comments, styles and scripts. Word counts may change a little, as may
+  what a theme builds from `page.plain`.
+- The `plainify` filter only removes tags: a `<` that is part of the text
+  (`a < b`) used to remove everything up to the next `>`. A tag that is never
+  closed is kept as text, with a space after its `<`.
+- An HTML comment, `<pre>`, `<script>`, `<style>` or `<textarea>` that starts
+  a block goes on until it is closed, even after a blank line, and Markdown
+  is read again from the next line. Inside a paragraph, a comment can hold a
+  `>`, and the content of a script or a style is left as written.
+- An entity in the address or the title of a link is no longer escaped twice:
+  `[a](/x?a=1&amp;b=2)` used to lose the parameter `b`.
+- A long text with many `[` that nothing closes is read at once: 20,000 of
+  them used to take 8 seconds.
+- An escaped `\<`, `\&` or `\"` is written as text: `\<b\>` used to open a
+  real tag.
+- The text of an image no longer shows Markdown markers in `alt` and in its
+  caption.
 - A GitHub request that fails, or whose answer cannot be used, no longer
   empties `site.projects`: the build uses the last good answer saved in
   `.cache/`, whatever its age, and prints a warning. It also warns when

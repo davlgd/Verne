@@ -127,12 +127,13 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 	if !p.has_last_mod() || (p.has_date() && p.last_mod.unix() < p.date.unix()) {
 		p.last_mod = p.date
 	}
-	p.body_html = mdrender.render(p.body_md, mdrender.Options{ batch: batch })
+	rendered := mdrender.render_document(p.body_md, mdrender.Options{ batch: batch })
+	p.body_html = rendered.html
+	p.toc = rendered.toc
 	p.base_url_abs = base_url
-	p.toc = mdrender.table_of_contents(p.body_md)
-	p.plain = mdrender.plain(p.body_md)
-	p.word_count = mdrender.word_count(p.body_md)
-	p.reading_time = mdrender.reading_time(p.body_md)
+	p.plain = rendered.plain
+	p.word_count = mdrender.word_count(p.plain)
+	p.reading_time = mdrender.reading_time(p.word_count)
 	p.is_section = base == '_index.md'
 	p.rel_url = rel
 	return p

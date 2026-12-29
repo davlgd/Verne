@@ -126,6 +126,7 @@ struct OpenBlock {
 	header bool // the text is one line, that can be the header of a table
 	table  bool
 	html   bool
+	until  string // what ends the HTML, '' for a blank line
 	fence  string // the run of characters that opened it, '' outside code
 }
 
@@ -138,6 +139,9 @@ fn (b OpenBlock) goes_on_with(line string) bool {
 // next returns the block open once `line` is read. The indentation of the item
 // that holds it has been removed.
 fn (b OpenBlock) next(line string) OpenBlock {
+	if b.until != '' {
+		return if index_of(line, 0, b.until) == none { b } else { OpenBlock{} }
+	}
 	goes_on := b.goes_on_with(line)
 	fence := if goes_on { '' } else { next_fence(b.fence, line) }
 	if b.fence != '' || fence != '' {
@@ -161,9 +165,11 @@ fn (b OpenBlock) next(line string) OpenBlock {
 	}
 	text := strip_margin(after_markers(line))
 	if starts_block_tag(text) || is_html_block_start(line) {
-		return OpenBlock{
-			html: true
+		opened := OpenBlock{
+			html:  true
+			until: closing_marker(text)
 		}
+		return if opened.until == '' { opened } else { opened.next(text) }
 	}
 	is_text := text != '' && !interrupts_paragraph(text)
 	return OpenBlock{
@@ -205,11 +211,8 @@ struct OpenItem {
 // BlockTracker follows the list items and the code blocks of a source read line by
 // line.
 struct BlockTracker {
-	open   OpenBlock
-	items  []OpenItem
-	inside bool   // the line belongs to a code block, its fences included
-	edge   bool   // the line is a fence
-	text   string // the line without the indentation and the markers of its items
+	open  OpenBlock
+	items []OpenItem
 }
 
 // next returns the state once the line at `i` is read. A block ends with the list
@@ -232,24 +235,16 @@ fn (c BlockTracker) next(lines []string, i int) BlockTracker {
 	if open.fence == '' && line.trim_space() != '' {
 		items = narrow(items, indent)
 	}
-	was_code := open.fence != ''
 	// A line can be indented less than the text of the item that holds it.
 	text_column := if items.len > 0 { items.last().text } else { 0 }
 	column := if indent < text_column { indent } else { text_column }
 	line = dedent(line, column)
-	mut text := line
-	if !was_code && !open.goes_on_with(line) {
+	if open.fence == '' && !open.goes_on_with(line) {
 		items << started_items(line, column)
-		text = after_markers(line)
 	}
-	open = open.next(line)
-	is_code := open.fence != ''
 	return BlockTracker{
-		open:   open
-		items:  items
-		inside: was_code || is_code
-		edge:   was_code != is_code
-		text:   text
+		open:  open.next(line)
+		items: items
 	}
 }
 
@@ -305,11 +300,13 @@ fn after_markers(line string) string {
 	return text
 }
 
-fn (r &Renderer) list_item(lines []string) ListItem {
+fn (mut r Renderer) list_item(lines []string) ListItem {
 	mut inner := Renderer{
 		opts:    r.opts
 		in_item: true
+		quoted:  r.quoted
 		depth:   r.depth + 1
+		outline: r.outline
 	}
 	html := inner.render_lines(lines)
 	return ListItem{

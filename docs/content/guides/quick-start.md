@@ -52,7 +52,7 @@ blockquotes, tables.
 ## A subhead
 
 Paragraph under a subhead. The right-rail "On this page" lists every
-`##` and `###` heading automatically.
+`##` heading automatically.
 EOF
 ```
 

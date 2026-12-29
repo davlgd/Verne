@@ -105,26 +105,64 @@ fn fn_absurl_passthrough(v Value, _ []Value) !Value {
 	return Value(to_string(v))
 }
 
+// fn_plainify removes the tags and the comments. A `<` that does not open a tag is
+// text: `a < b`. No tag is left in the result, even where removing one joins `<` and `b>`.
 fn fn_plainify(v Value, _ []Value) !Value {
 	s := to_string(v)
+	// Known in advance, so that text full of `<` is not searched again each time.
+	last_tag_end := s.last_index('>') or { -1 }
+	last_comment_end := s.last_index('-->') or { -1 }
 	mut b := strings.new_builder(s.len)
-	mut in_tag := false
-	for c in s {
-		match c {
-			`<` {
-				in_tag = true
+	mut i := 0
+	for i < s.len {
+		opens := s[i] == `<` && i < last_tag_end
+			&& (s[i + 1].is_letter() || s[i + 1] in [`/`, `!`, `?`])
+		if !opens {
+			if b.len > 0 && b.last() == `<` && (s[i].is_letter() || s[i] in [`/`, `!`, `?`]) {
+				b.write_u8(` `)
 			}
-			`>` {
-				in_tag = false
-			}
-			else {
-				if !in_tag {
-					b.write_u8(c)
-				}
-			}
+			b.write_u8(s[i])
+			i++
+			continue
 		}
+		is_comment := i < last_comment_end && s[i + 1] == `!` && s[i + 2] == `-` && s[i + 3] == `-`
+		i = if is_comment { s.index_after('-->', i) or { break } + 3 } else { tag_end(s, i) + 1 }
 	}
 	return Value(b.str())
+}
+
+// Without a limit, each `<` could be read to the end of the text.
+const max_attributes = 100
+
+// tag_end returns the index of the `>` of the tag that starts at `start`. The value
+// of an attribute can hold others, unless its quote is never closed.
+fn tag_end(s string, start int) int {
+	mut first := -1
+	mut quote := u8(0)
+	mut attributes := 0
+	mut last := u8(0) // last character that is not a space
+	for i in start .. s.len {
+		c := s[i]
+		if c == `>` && quote == 0 {
+			return i
+		}
+		if c == `>` && first < 0 {
+			first = i
+		}
+		if c == quote {
+			quote = 0
+		} else if quote == 0 && c in [`"`, `'`] && last == `=` {
+			quote = c
+			attributes++
+			if attributes > max_attributes && first >= 0 {
+				break
+			}
+		}
+		if !c.is_space() {
+			last = c
+		}
+	}
+	return first
 }
 
 fn fn_format_date(v Value, args []Value) !Value {

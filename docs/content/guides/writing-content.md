@@ -67,7 +67,7 @@ and `false`: quote them (`"Yes"`) to print them as written.
 
 Verne ships its own CommonMark renderer covering the common 90 %:
 
-- **emphasis** and *italics*
+- **strong**, *emphasis* and ~~strikethrough~~ (`~~text~~`)
 - `inline code` and fenced code blocks (` ``` `)
 - block quotes (with the GitHub-alert callout extension below)
 - numbered and bulleted lists, including nested; indent paragraphs, code
@@ -150,7 +150,10 @@ Notes:
 
 Every `##` heading in the body becomes an entry in the right-rail
 "On this page" list (`###` and deeper levels are skipped to keep the
-TOC flat). Slugs are generated automatically from the heading text.
+TOC flat), except those inside a quote. The anchor of a heading is made
+from its Markdown source: `## Été à Noël` gives `#été-à-noël`, and the
+address of a link or the name of an HTML tag is part of it. When a page
+repeats a heading, the next ones get a number: `#install`, then `#install-1`.
 Headings render with a small `#` anchor link on the right so readers
 can grab a deep link without having to inspect the page source.
 
