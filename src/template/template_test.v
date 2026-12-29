@@ -163,6 +163,10 @@ fn test_truncate() {
 	mut ctx := map[string]Value{}
 	ctx['s'] = Value('abcdefghij')
 	assert render('{{ s | truncate(4) }}', ctx) == 'abcd…'
+	ctx['n'] = Value(Decimal{
+		text: '4.0'
+	})
+	assert render('{{ s | truncate(n) }}', ctx) == 'abcd…'
 }
 
 fn test_slugify() {
@@ -392,4 +396,63 @@ fn test_format_date_converts_to_utc_when_it_prints_a_zone() {
 	assert format_date(date, '15:04 -07:00') == '23:30 +00:00'
 	assert format_date(date, '2 Jan 15:04') == '2 Jan 01:30'
 	assert format_date(time.parse_iso8601('0026-01-02')!, rfc3339) == '0026-01-02T00:00:00Z'
+}
+
+fn test_format_number() {
+	for text, want in {
+		'1234.50':  '1,234.50'
+		'-12345.6': '-12,345.6'
+		'+1000.':   '+1,000.'
+		'.5':       '.5'
+		'1.5e3':    '1,500'
+		'1.5e10':   '15,000,000,000'
+		'1.2345e2': '123.45'
+		'2.5e-1':   '0.25'
+		'-1e6':     '-1,000,000'
+	} {
+		assert render('{{ d | format_number }}', {
+			'd': Value(Decimal{
+				text: text
+			})
+		}) == want, text
+	}
+	assert render('{{ n | format_number }} {{ "1234.5" | format_number }}', {
+		'n': Value(i64(-3000000000))
+	}) == '-3,000,000,000 1,234'
+}
+
+fn test_a_decimal_is_an_index() {
+	assert render('{{ xs[n] }}', {
+		'xs': Value([Value('a'), Value('b')])
+		'n':  Value(Decimal{
+			text: '1.0'
+		})
+	}) == 'b'
+}
+
+fn test_decimals_are_numbers_printed_as_written() {
+	ctx := {
+		'd': Value(Decimal{
+			text: '4.50'
+		})
+		'z': Value(Decimal{
+			text: '0.0'
+		})
+		'n': Value(i64(5))
+	}
+	assert render('{{ d }} {{ d | jsonify }} {{ d | printf("%d") }}', ctx) == '4.50 4.5 4'
+	assert render('{% if d >= 4 and d < n and d != n %}yes{% endif %}', ctx) == 'yes'
+	assert render('{% if n >= d and n == f and f == n and f == f %}yes{% endif %}', {
+		'n': Value(i64(5))
+		'd': Value(Decimal{
+			text: '4.5'
+		})
+		'f': Value(Decimal{
+			text: '5.0'
+		})
+	}) == 'yes'
+	assert jsonify(Value(Decimal{
+		text: '1e999'
+	})) == '"1e999"'
+	assert render('{% if d is number %}yes{% endif %}{% if z %}no{% endif %}', ctx) == 'yes'
 }

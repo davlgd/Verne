@@ -34,8 +34,10 @@ pub fn parse(src string) !Document {
 			body: src
 		}
 	}
-	i++
+	// The header starts with the end of the `---` line, so that the lines of the
+	// errors are those of the file.
 	header_start := i
+	i++
 	closing := find_closing(s, i) or {
 		return error('frontmatter: missing closing "---" delimiter')
 	}

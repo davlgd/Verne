@@ -7,6 +7,7 @@ import time
 
 pub type Value = []Value
 	| DateValue
+	| Decimal
 	| NoneValue
 	| Object
 	| SafeString
@@ -30,6 +31,12 @@ pub:
 pub struct DateValue {
 pub:
 	t time.Time
+}
+
+// Decimal is a number with a fraction, printed as the author wrote it.
+pub struct Decimal {
+pub:
+	text string
 }
 
 fn is_missing_date(t time.Time) bool {
@@ -56,6 +63,7 @@ pub fn truthy(v Value) bool {
 	return match v {
 		bool { v }
 		i64 { v != 0 }
+		Decimal { v.text.f64() != 0 }
 		string { v.len > 0 }
 		SafeString { true }
 		DateValue { !is_missing_date(v.t) }
@@ -82,6 +90,9 @@ pub fn to_string(v Value) string {
 		i64 {
 			v.str()
 		}
+		Decimal {
+			v.text
+		}
 		DateValue {
 			if is_missing_date(v.t) { '' } else { v.t.format() }
 		}
@@ -105,8 +116,8 @@ pub fn to_string(v Value) string {
 }
 
 // equals returns true when both values are equal under the engine's loose
-// rules (string ↔ SafeString are interchangeable, all other comparisons are
-// strict same-variant).
+// rules: string ↔ SafeString and integer ↔ decimal are interchangeable, all
+// other comparisons are strict same-variant.
 pub fn equals(a Value, b Value) bool {
 	return match a {
 		string {
@@ -122,8 +133,11 @@ pub fn equals(a Value, b Value) bool {
 			if b is i64 {
 				a == b
 			} else {
-				false
+				f64(a) == number(b) or { return false }
 			}
+		}
+		Decimal {
+			a.text.f64() == number(b) or { return false }
 		}
 		bool {
 			if b is bool {
@@ -150,6 +164,14 @@ pub fn equals(a Value, b Value) bool {
 	}
 }
 
+fn number(v Value) ?f64 {
+	return match v {
+		i64 { f64(v) }
+		Decimal { v.text.f64() }
+		else { none }
+	}
+}
+
 // compare returns -1, 0, 1 for ordered pairs (numbers and strings), or none
 // for incomparable types.
 pub fn compare(a Value, b Value) ?int {
@@ -157,6 +179,16 @@ pub fn compare(a Value, b Value) ?int {
 		return if a < b {
 			-1
 		} else if a > b {
+			1
+		} else {
+			0
+		}
+	}
+	if x := number(a) {
+		y := number(b)?
+		return if x < y {
+			-1
+		} else if x > y {
 			1
 		} else {
 			0
@@ -204,7 +236,7 @@ pub fn is_empty(v Value) bool {
 pub fn type_name(v Value) string {
 	return match v {
 		string { 'string' }
-		i64 { 'number' }
+		i64, Decimal { 'number' }
 		bool { 'bool' }
 		SafeString { 'string' }
 		DateValue { 'date' }

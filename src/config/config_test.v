@@ -279,3 +279,104 @@ fn test_summary_rejects_excessive_nesting() {
 		assert err.msg().contains('nesting too deep')
 	}
 }
+
+fn test_addresses_turned_off() {
+	path := write_config('off', 'baseURL: false\nedit_url: no\nsummary: [{title: a, url: off, children: [{title: b, url: /b/}]}]\n')!
+	defer {
+		os.rmdir_all(os.dir(path)) or {}
+	}
+	cfg := load_file(path)!
+	assert cfg.base_url == '' && cfg.edit_url == '' && cfg.summary[0].url == ''
+	assert cfg.summary[0].children[0].url == '/b/'
+
+	for text in ['baseURL: true', 'edit_url: on', 'taxonomies: {tag: yes}',
+		'params: {defaultOgImage: true}', 'params: {githubUser: on}', 'params: {projectsTopic: on}',
+		'params: {author: {url: on}}', 'params: {socials: {github: yes}}'] {
+		os.write_file(path, text)!
+		load_file(path) or {
+			assert err.msg().contains('a boolean: write a text'), err.msg()
+			continue
+		}
+		assert false, 'accepted ${text}'
+	}
+}
+
+fn test_date_aliases_must_be_a_list() {
+	path := write_config('aliases', 'frontmatter: {date: }\n')!
+	defer {
+		os.rmdir_all(os.dir(path)) or {}
+	}
+	assert load_file(path)!.frontmatter_map.len == 0
+	for text in ['frontmatter: {date: pubDatetime}', 'frontmatter: {date: {a: b}}'] {
+		os.write_file(path, text)!
+		load_file(path) or {
+			assert err.msg().contains('`frontmatter.date` must be a list'), err.msg()
+			continue
+		}
+		assert false, 'accepted ${text}'
+	}
+}
+
+fn test_texts_that_look_like_something_else() {
+	path := write_config('texts', '
+title: 2026
+locale: no
+baseURL: "https://a.b/"
+theme: on
+enableRobotsTXT: true
+llms: {enabled: Off}
+frontmatter: {date: [pubDatetime, publishDate]}
+permalinks: {posts: false, notes: /n/:slug/}
+taxonomies: {tag: tags}
+summary: [{header: 1.10}, {title: Yes, url: /x/}]
+')!
+	defer {
+		os.rmdir_all(os.dir(path)) or {}
+	}
+	cfg := load_file(path)!
+	assert cfg.title == '2026' && cfg.locale == 'no' && cfg.theme == 'on'
+	assert cfg.enable_robots && !cfg.llms_enabled
+	assert cfg.frontmatter_map['date'] == ['pubDatetime', 'publishDate']
+	assert cfg.permalinks == {
+		'notes': '/n/:slug/'
+	}
+	assert cfg.taxonomies == {
+		'tag': 'tags'
+	}
+	assert cfg.summary.map(it.title) == ['1.10', 'Yes']
+
+	for text, name in {
+		'title: [WIP]':                       'title'
+		'locale: {a: b}':                     'locale'
+		'frontmatter: {date: [{a: b}]}':      'frontmatter.date'
+		'theme: [x]':                         'theme'
+		'summary: [{title: [x], url: /x/}]':  'title'
+		'summary: [{header: {a: b}}]':        'header'
+		'summary: [{title: x, url: [/x/]}]':  'url'
+		'baseURL: [https://a.b/]':            'baseURL'
+		'edit_url: [x]':                      'edit_url'
+		'permalinks: {posts: [/p/:slug/]}':   'permalinks.posts'
+		'taxonomies: {tag: [tags]}':          'taxonomies.tag'
+		'params: {tagline: [x]}':             'params.tagline'
+		'params: {description: [x]}':         'params.description'
+		'params: {handle: [x]}':              'params.handle'
+		'params: {defaultOgImage: [x]}':      'params.defaultOgImage'
+		'params: {githubUser: [x]}':          'params.githubUser'
+		'params: {projectsTopic: [x]}':       'params.projectsTopic'
+		'params: {author: {name: {a: b}}}':   'params.author.name'
+		'params: {author: {url: {a: b}}}':    'params.author.url'
+		'params: {socials: {rss: [x]}}':      'params.socials.rss'
+		'params: {socials: {github: [x]}}':   'params.socials.github'
+		'params: {socials: {gitlab: [x]}}':   'params.socials.gitlab'
+		'params: {socials: {bluesky: [x]}}':  'params.socials.bluesky'
+		'params: {socials: {x: [x]}}':        'params.socials.x'
+		'params: {socials: {linkedin: [x]}}': 'params.socials.linkedin'
+	} {
+		os.write_file(path, text)!
+		load_file(path) or {
+			assert err.msg().contains('`${name}` is a list or a map: put it in quotes'), err.msg()
+			continue
+		}
+		assert false, 'accepted ${text}'
+	}
+}

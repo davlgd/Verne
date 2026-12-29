@@ -118,7 +118,7 @@ return a new value.
 | `markdownify`         | Render Markdown string to HTML.                              |
 | `plainify`            | Strip HTML tags from a string.                               |
 | `format_date(layout)` | Format a `Date` value (Go-style layout, e.g. `"Jan 2, 2006"`). Empty when the page has no date. A layout that prints the zone (`MST`, `-0700`, `-07:00`, `Z`) converts to UTC. |
-| `format_number`       | Thousands-separated number.                                  |
+| `format_number`       | Thousands-separated number. Only a text loses its fraction.  |
 | `printf(fmt, …)`      | Standard `printf` (single-arg form: `value | printf("%02d")`). |
 | `join(sep)`           | Join a list of strings.                                      |
 | `replace(old, new)`   | Replace all occurrences of `old` with `new`.                 |
@@ -133,7 +133,7 @@ return a new value.
 | `none`    | The value is `none`, or cannot be resolved.                                           |
 | `empty`   | String "", empty list, empty map, `none`, or the date of a page without one.          |
 | `string`  | Value is a string.                                                                    |
-| `number`  | Value is an integer.                                                                  |
+| `number`  | Value is an integer or a decimal.                                                     |
 | `list`    | Value is a list.                                                                      |
 | `map`     | Value is a map.                                                                       |
 

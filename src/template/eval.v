@@ -291,7 +291,7 @@ fn (mut e Engine) eval_is(ex IsTest, scope &Scope) !bool {
 		}
 		'number' {
 			v := e.eval_expr(*ex.value, scope)!
-			return v is i64
+			return v is i64 || v is Decimal
 		}
 		'list' {
 			v := e.eval_expr(*ex.value, scope)!
@@ -320,8 +320,8 @@ fn access_field(base Value, name string) ?Value {
 
 fn access_index(base Value, idx Value) !Value {
 	if base is []Value {
-		if idx is i64 {
-			i := int(idx)
+		if idx is i64 || idx is Decimal {
+			i := must_int(idx)!
 			if i < 0 || i >= base.len {
 				return none_value
 			}
@@ -398,7 +398,7 @@ fn render_value(v Value) string {
 		i64 {
 			v.str()
 		}
-		DateValue {
+		DateValue, Decimal {
 			to_string(v)
 		}
 		NoneValue {

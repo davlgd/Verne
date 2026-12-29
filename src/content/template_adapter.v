@@ -457,8 +457,7 @@ fn heatmap_to_value(cells []HeatmapCell) []template.Value {
 		m['month'] = template.Value(i64(c.month))
 		m['count'] = template.Value(i64(c.count))
 		m['key'] = template.Value('${c.year:04d}-${c.month:02d}')
-		// intensity is f64; engine's i64-only Value can't carry it directly,
-		// so expose a discrete "level" 0..3 (none/lo/md/hi) that maps to CSS.
+		// Themes only need a "level" 0..3 (none/lo/md/hi) that maps to CSS.
 		level := if c.count == 0 {
 			i64(0)
 		} else if c.intensity < 0.4 {
@@ -475,24 +474,23 @@ fn heatmap_to_value(cells []HeatmapCell) []template.Value {
 }
 
 // yaml_to_template_value bridges a YAML scalar/list/map into the engine's
-// own Value type. Floats are coerced to i64 since the engine has no float
-// variant.
+// own Value type.
 pub fn yaml_to_template_value(v yaml.Value) template.Value {
 	return match v {
 		string {
 			template.Value(v)
 		}
-		bool {
-			template.Value(v)
+		yaml.Boolean {
+			template.Value(v.value)
 		}
 		i64 {
 			template.Value(v)
 		}
-		f64 {
-			template.Value(i64(v))
+		yaml.Decimal {
+			template.Value(template.Decimal{
+				text: v.text
+			})
 		}
-
-		// engine has no float; coerce
 		[]yaml.Value {
 			mut list := []template.Value{cap: v.len}
 			for el in v {
@@ -596,35 +594,22 @@ pub fn build_jsonld(p &Page, s &Site) string {
 	return ''
 }
 
-fn site_param_str(s &Site, key string) string {
-	if v := s.cfg.params[key] {
-		return v.str_or('')
-	}
-	return ''
-}
-
-fn site_param_nested_str(s &Site, parent string, child string) string {
-	if v := s.cfg.params[parent] {
-		if m := v.as_map() {
-			if inner := m[child] {
-				return inner.str_or('')
-			}
-		}
-	}
-	return ''
+fn author_param(s &Site, key string) ?yaml.Value {
+	author := s.cfg.params['author'] or { return none }
+	return (author.as_map() or { return none })[key] or { return none }
 }
 
 fn jsonld_author_object(s &Site) map[string]template.Value {
 	mut o := map[string]template.Value{}
 	o['@type'] = template.Value('Person')
-	name := site_param_nested_str(s, 'author', 'name')
+	name := if v := author_param(s, 'name') { v.text_if_set() } else { '' }
 	if name.len > 0 {
 		o['name'] = template.Value(name)
 	} else {
-		handle := site_param_str(s, 'handle')
+		handle := if v := s.cfg.params['handle'] { v.text_if_set() } else { '' }
 		o['name'] = template.Value(handle)
 	}
-	url := site_param_nested_str(s, 'author', 'url')
+	url := if v := author_param(s, 'url') { v.str_or('') } else { '' }
 	if url.len > 0 {
 		o['url'] = template.Value(url)
 	} else {
@@ -678,7 +663,7 @@ fn jsonld_post(p &Page, s &Site) string {
 	o['wordCount'] = template.Value(i64(p.word_count))
 	mut img := page_og_image(p)
 	if img.len == 0 {
-		img = site_param_str(s, 'defaultOgImage')
+		img = if v := s.cfg.params['defaultOgImage'] { v.str_or('') } else { '' }
 	}
 	if img.len > 0 {
 		o['image'] = template.Value(absolutize(s, img))
@@ -692,7 +677,8 @@ fn jsonld_home(s &Site) string {
 	o['@type'] = template.Value('WebSite')
 	o['name'] = template.Value(s.cfg.title)
 	o['url'] = template.Value(s.cfg.base_url)
-	o['description'] = template.Value(site_param_str(s, 'tagline'))
+	tagline := if v := s.cfg.params['tagline'] { v.text_if_set() } else { '' }
+	o['description'] = template.Value(tagline)
 	o['author'] = template.Value(jsonld_author_object(s))
 	mut action := map[string]template.Value{}
 	action['@type'] = template.Value('SearchAction')
