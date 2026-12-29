@@ -20,14 +20,17 @@ fn test_batch_gives_the_same_html_as_one_run_per_block() {
 		Block{'who knows <this>', 'nosuchlang'},
 		Block{'rm', 'a; rm'},
 	]
-	mut batch := Batch{}
-	mut html := '<h1>t</h1>'
-	mut want := '<h1>t</h1>'
-	for c in cases {
-		html += batch.add(c.code, c.lang) + '<p>next</p>'
-		want += run(c.code, c.lang, Options{})! + '<p>next</p>'
+	// Output with inline styles cannot be split, so it goes block by block.
+	for opts in [Options{}, Options{ no_classes: true }, Options{ line_nos: true }] {
+		mut batch := Batch{}
+		mut html := '<h1>t</h1>'
+		mut want := '<h1>t</h1>'
+		for c in cases {
+			html += batch.add(c.code, c.lang) + '<p>next</p>'
+			want += run(c.code, c.lang, opts)! + '<p>next</p>'
+		}
+		assert fill(html, batch.run(opts, site_root)) == want
 	}
-	assert fill(html, batch.run(Options{}, site_root)) == want
 }
 
 fn test_fill_leaves_other_text_alone() {
@@ -124,12 +127,19 @@ fn test_batch_removes_only_old_leftovers() {
 	aged_dir(old)!
 	aged_dir(foreign)!
 	os.mkdir_all(recent)!
+	// Verne never creates subdirectories: what they hold is not its own.
+	nested := os.join_path(test_work_dir, '12-347')
+	os.mkdir_all(os.join_path(nested, 'sub'))!
+	os.write_file(os.join_path(nested, 'sub', 'kept'), 'text')!
+	aged_dir(nested)!
 	Batch{}.run(Options{}, site_root)
 	assert !os.exists(old)
 	assert os.exists(os.join_path(foreign, '0'))
 	assert os.exists(recent)
+	assert os.exists(os.join_path(nested, 'sub', 'kept'))
 	os.rmdir_all(foreign)!
 	os.rmdir_all(recent)!
+	os.rmdir_all(nested)!
 }
 
 fn test_batch_never_cleans_through_a_link() {
