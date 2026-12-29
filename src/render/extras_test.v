@@ -75,8 +75,9 @@ fn test_tag_links_pages_feeds_and_sitemap_agree() {
 		os.rmdir_all(root) or {}
 	}
 	write_site(root, {
-		'a': 'tags:\n  - Blog\n  - C++\n  - node.js\n'
-		'b': 'tags:\n  - blog\n  - 日本\n'
+		'a':   'tags:\n  - Blog\n  - C++\n  - node.js\n'
+		'b':   'tags:\n  - blog\n  - 日本\n'
+		'été': ''
 	})
 	build(root)!
 	public := os.join_path(root, 'public')
@@ -88,6 +89,11 @@ fn test_tag_links_pages_feeds_and_sitemap_agree() {
 	assert read('tags/blog/index.xml').count('<item>') == 2
 	sitemap := read('sitemap.xml')
 	tags_feed := read('tags/index.xml')
+	// The guid stays raw: feed readers would take a new one for a new post.
+	assert sitemap.contains('<loc>https://example.com/posts/%C3%A9t%C3%A9/</loc>')
+	feed := read('posts/index.xml')
+	assert feed.contains('<link>https://example.com/posts/%C3%A9t%C3%A9/</link>'), feed
+	assert feed.contains('<guid>https://example.com/posts/été/</guid>'), feed
 	mut dirs := os.ls(os.join_path(public, 'tags'))!.filter(!it.ends_with('.xml'))
 	dirs.sort()
 	assert dirs == ['blog', 'cplusplus', 'nodejs', '日本']

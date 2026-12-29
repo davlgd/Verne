@@ -86,7 +86,7 @@ fn (mut r Renderer) render_lines(lines []string) string {
 			i++
 			continue
 		}
-		if line.starts_with('> ') || line == '>' {
+		if quoted_text(line) != none {
 			i = r.blockquote(lines, i)
 			continue
 		}
@@ -97,8 +97,9 @@ fn (mut r Renderer) render_lines(lines []string) string {
 			}
 		}
 		// An item can start with an inline tag: `- <kbd>K</kbd> *opens* it`.
-		is_item_text := r.in_item && i == 0 && !starts_block_tag(line)
-		if r.opts.allow_html && !is_item_text && is_html_block_start(line) {
+		starts_html := starts_block_tag(strip_margin(line))
+			|| (is_html_block_start(line) && !(r.in_item && i == 0))
+		if r.opts.allow_html && starts_html {
 			i = r.html_block(lines, i)
 			continue
 		}
@@ -153,7 +154,7 @@ fn atx_level(line string) ?int {
 }
 
 fn (mut r Renderer) heading(line string, level int) {
-	body := line.trim_left('#').trim_left(' \t').trim_right(' #\t')
+	body := line.trim_left(' ').trim_left('#').trim_left(' \t').trim_right(' #\t')
 	slug := slugify_heading(body)
 	r.out.write_string('<h')
 	r.out.write_string(level.str())
@@ -203,7 +204,7 @@ pub fn table_of_contents(src string) string {
 	for i < lines.len {
 		l := lines[i]
 		t := l.trim_left(' ')
-		code = code.next(l)
+		code = code.next(lines, i)
 		if code.inside {
 			i++
 			continue
@@ -379,6 +380,15 @@ fn fence_close_len(line string, marker u8) int {
 	return n
 }
 
+// quoted_text returns what follows the `>` of a quote line.
+fn quoted_text(line string) ?string {
+	text := strip_margin(line)
+	if text == '>' {
+		return ''
+	}
+	return if text.starts_with('> ') { text[2..] } else { none }
+}
+
 fn (mut r Renderer) blockquote(lines []string, start int) int {
 	mut buf := strings.new_builder(256)
 	mut i := start
@@ -387,15 +397,7 @@ fn (mut r Renderer) blockquote(lines []string, start int) int {
 	mut callout_title := ''
 	mut callout_untitled := false
 	for i < lines.len {
-		l := lines[i]
-		mut content := ''
-		if l.starts_with('> ') {
-			content = l[2..]
-		} else if l == '>' {
-			content = ''
-		} else {
-			break
-		}
+		content := quoted_text(lines[i]) or { break }
 		if first {
 			first = false
 			if kind, title := parse_callout_marker(content) {
@@ -511,7 +513,7 @@ fn (mut r Renderer) paragraph(lines []string, start int) int {
 }
 
 fn interrupts_paragraph(line string) bool {
-	if atx_level(line) != none || (indent_of(line) < 4 && fence_open_len(line) > 0) || line.starts_with('> ')
+	if atx_level(line) != none || (indent_of(line) < 4 && fence_open_len(line) > 0) || quoted_text(line) != none
 		|| is_hr(line.trim_space()) {
 		return true
 	}
@@ -1137,11 +1139,10 @@ pub fn escape_attr(s string) string {
 // search indexing or excerpts.
 pub fn plain(src string) string {
 	mut out := strings.new_builder(src.len)
-	mut i := 0
 	mut code := CodeTracker{}
 	lines := src.replace('\r\n', '\n').split('\n')
-	for line in lines {
-		code = code.next(line)
+	for i, line in lines {
+		code = code.next(lines, i)
 		if code.edge {
 			continue
 		}
@@ -1157,7 +1158,7 @@ pub fn plain(src string) string {
 			}
 			continue
 		}
-		mut t := line.trim_left('#').trim_left(' >\t-*+').trim_space()
+		mut t := line.trim_left(' \t').trim_left('#').trim_left(' >\t-*+').trim_space()
 		// strip inline code
 		for t.contains('`') {
 			a := t.index('`') or { break }
@@ -1188,7 +1189,6 @@ pub fn plain(src string) string {
 			out.write_string(' ')
 		}
 		out.write_string(t)
-		i++
 	}
 	return out.str()
 }

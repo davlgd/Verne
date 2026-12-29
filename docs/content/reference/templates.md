@@ -159,7 +159,7 @@ page.display_title      string ("" for home, page.title otherwise)
 page.description        string (raw frontmatter description)
 page.meta_description   string (description with fallback rules applied)
 page.date               Date (falsy and printed as "" when unset)
-page.lastmod            Date
+page.lastmod            Date (same as page.date; falsy and printed as "" when unset)
 page.section            string
 page.layout             string (frontmatter `layout:` override, "" if unset)
 page.permalink          string
@@ -263,7 +263,7 @@ The current build time, exposed as a `Date` with `year`, `month`, `day`,
 <article class="post">
   <h1>{{ page.title }}</h1>
   <p class="meta">
-    {{ page.date | format_date("Jan 2, 2006") }} ·
+    {% if page.date %}{{ page.date | format_date("Jan 2, 2006") }} ·{% endif %}
     {{ page.reading_time }} min read
   </p>
 

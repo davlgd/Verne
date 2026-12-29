@@ -168,7 +168,8 @@ fn (b OpenBlock) next(line string) OpenBlock {
 //   wrapped here
 fn is_wrapped_text(lines []string, i int) bool {
 	line := lines[i]
-	if interrupts_paragraph(line) || list_marker(line) != none || starts_block_tag(line) {
+	if interrupts_paragraph(line) || list_marker(line) != none
+		|| starts_block_tag(strip_margin(line)) {
 		return false
 	}
 	return !(line.contains('|') && i + 1 < lines.len && is_table_separator(lines[i + 1]))
@@ -186,33 +187,56 @@ fn next_fence(open string, line string) string {
 
 // CodeTracker follows the code blocks of a source read line by line.
 struct CodeTracker {
-	fence  string // the run of characters that opened the block, '' outside
-	indent int    // columns a line needs to stay in the list item of the block
-	inside bool   // the line belongs to a block, its fences included
-	edge   bool   // the line is a fence
+	open   OpenBlock
+	items  []int // columns a line needs to stay in each open list item
+	inside bool  // the line belongs to a code block, its fences included
+	edge   bool  // the line is a fence
 }
 
-fn (c CodeTracker) next(line string) CodeTracker {
-	left_item := line.trim_space() != '' && indent_of(line) < c.indent
-	open := if left_item { '' } else { c.fence }
-	fence := next_fence(open, line)
+// next returns the state once the line at `i` is read. A code block ends with the
+// list item that holds it, even without a closing fence.
+fn (c CodeTracker) next(lines []string, i int) CodeTracker {
+	line := lines[i]
+	mut open := c.open
+	mut items := c.items.clone()
+	if items.len > 0 {
+		indent := indent_of(line)
+		if indent < items.last() && line.trim_space() != ''
+			&& !(open.text && is_wrapped_text(lines, i)) {
+			items = items.filter(indent >= it)
+			open = OpenBlock{}
+		}
+	}
+	was_code := open.fence != ''
+	if !was_code && !open.html {
+		items << item_indents(line)
+	}
+	// Outside a list, only the fences matter.
+	open = if items.len > 0 {
+		open.next(line)
+	} else {
+		OpenBlock{
+			fence: next_fence(open.fence, line)
+		}
+	}
+	is_code := open.fence != ''
 	return CodeTracker{
-		fence:  fence
-		indent: if open != '' { c.indent } else { item_indent(line) }
-		inside: open != '' || fence != ''
-		edge:   (open == '') != (fence == '')
+		open:   open
+		items:  items
+		inside: was_code || is_code
+		edge:   was_code != is_code
 	}
 }
 
-// item_indent returns the columns that keep a line in the innermost list item
-// started on `line`, 0 when it starts none.
-fn item_indent(line string) int {
+// item_indents returns, for each list item started on `line`, the columns that
+// keep a later line in it.
+fn item_indents(line string) []int {
+	mut needed := []int{}
 	mut text := line
 	mut column := 0
-	mut needed := 0
 	for _ in 0 .. max_list_depth {
 		marker := list_marker(text) or { break }
-		needed = column + marker.indent + 2
+		needed << column + marker.indent + 2
 		column += marker.width
 		text = marker.text
 	}
@@ -267,6 +291,13 @@ fn (item ListItem) render(loose bool) string {
 		out.write_string(rest)
 	}
 	return out.str()
+}
+
+// strip_margin removes the one to three spaces that may precede a block. Beyond
+// that, the line is returned as is.
+fn strip_margin(line string) string {
+	text := line.trim_left(' ')
+	return if line.len - text.len < 4 { text } else { line }
 }
 
 fn indent_of(line string) int {
