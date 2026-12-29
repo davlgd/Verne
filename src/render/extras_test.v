@@ -284,6 +284,113 @@ fn test_offsets_only_move_the_dates_that_programs_read() {
 	assert site.pages.any(it.rel_permalink == '/2026/01/02/p/')
 }
 
+fn make_renderer(cfg config.Config) !&Renderer {
+	return new(cfg, content.build_site(cfg)!)!
+}
+
+fn test_pages_never_overwrite_each_other() {
+	root := os.join_path(os.temp_dir(), 'verne-unique-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	kept := os.join_path(root, 'public', 'kept.html')
+	for paths, want in {
+		'x.md x/_index.md':               'would both be written to /x/: rename one of them'
+		'dated.md dated/_index.md':       'would both be written to /dated/: rename one of them'
+		'dated/a.md dated/b.md':          'add `:slug` to the `permalinks` pattern of `dated`'
+		'top/a.md top/_index.md':         'would both be written to /top/: add `:slug`'
+		'flat/a.md flat2/a.md':           'would both be written to /a/: rename one of them'
+		'flat/a.md flat3/a.md':           'would both be written to /a/: rename one of them'
+		'x/a.md bare/a.md':               'would both be written to /x/a/: rename one of them'
+		'posts/t.md bare2/blog.md':       'the page of the tag "Blog", written to /tags/blog/'
+		'Foo.md foo/_index.md':           'which some disks mix up: rename one of them'
+		'home/a.md':                      'a.md and the home page would both be written to /: add `:slug`'
+		'posts/t.md tags/_index.md':      'would be replaced by the list of tags, written to /tags/'
+		'posts/t.md tags/blog/_index.md': 'would be replaced by the page of the tag "Blog", written to /tags/blog/'
+		'posts/t.md tags/Blog.md':        'as some disks mix up /tags/Blog/ and /tags/blog/'
+		'posts/t.md tags/λόγος.md':       'as some disks mix up /tags/λόγος/ and /tags/λόγοσ/'
+	} {
+		write_site(root, {})
+		os.write_file(os.join_path(root, 'themes/t/templates/_default/terms.html'), 'terms')!
+		os.mkdir_all(os.dir(kept))!
+		os.write_file(kept, '')!
+		for path in paths.split(' ') {
+			full := os.join_path(root, 'content', path)
+			os.mkdir_all(os.dir(full))!
+			os.write_file(full, '---\ntitle: t\ndate: 2026-01-01\ntags: [Blog, λόγος]\n---\n')!
+		}
+		cfg := config.Config{
+			root:       root
+			theme:      't'
+			permalinks: {
+				'dated': '/:year/'
+				'top':   '/top/'
+				'home':  '//'
+				'flat':  '/:slug/'
+				'flat2': '/:filename/'
+				'flat3': '/:contentbasename/'
+				'bare':  'x/:slug'
+				'bare2': 'tags/:slug'
+			}
+			taxonomies: {
+				'tag': 'tags'
+			}
+		}
+		make_renderer(cfg) or {
+			assert err.msg().contains(want), err.msg()
+			for path in paths.split(' ').filter(it != 'posts/t.md') {
+				assert err.msg().contains(path), err.msg()
+			}
+			assert os.exists(kept), 'the previous build is lost'
+			continue
+		}
+		assert false, 'accepted ${paths}'
+	}
+}
+
+fn test_pages_that_only_look_like_duplicates() {
+	root := os.join_path(os.temp_dir(), 'verne-distinct-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	templates := os.join_path(root, 'themes/t/templates/_default')
+	index := os.join_path(root, 'content/tags/_index.md')
+	page := os.join_path(root, 'content/tags/cplusplus.md')
+	// Nothing is generated under `/tags/` without a tag, nor without a template.
+	for tags, theme_has_tags in {
+		'':              true
+		'tags: [C++]\n': false
+	} {
+		write_site(root, {
+			'a': 'date: 2026-01-01\n${tags}'
+		})
+		if theme_has_tags {
+			os.write_file(os.join_path(templates, 'terms.html'), 'terms')!
+		} else {
+			os.rm(os.join_path(templates, 'term.html'))!
+		}
+		os.mkdir_all(os.dir(index))!
+		os.write_file(index, '---\ntitle: mine\n---\n')!
+		os.write_file(page, '---\ntitle: mine\n---\n')!
+		os.mkdir_all(os.join_path(root, 'static/posts/a'))!
+		os.write_file(os.join_path(root, 'static/posts/a/index.html'), 'from static')!
+		build(root, 'http://localhost/')!
+		assert os.exists(os.join_path(root, 'public/tags/cplusplus/index.html'))
+		assert os.read_file(os.join_path(root, 'public/posts/a/index.html'))! == 'from static'
+	}
+
+	write_site(root, {
+		'a': 'date: 2026-01-01\ntags: [C++]\n'
+	})
+	os.mkdir_all(os.dir(page))!
+	os.write_file(page, '---\ntitle: mine\n---\n')!
+	build(root, 'http://localhost/') or {
+		assert err.msg().contains('cplusplus.md would be replaced by the page of the tag "C++"'), err.msg()
+		return
+	}
+	assert false, 'the page of a tag replaced cplusplus.md'
+}
+
 fn test_build_site_applies_date_and_tag_rules() {
 	root := os.join_path(os.temp_dir(), 'verne-rules-${os.getpid()}')
 	defer {

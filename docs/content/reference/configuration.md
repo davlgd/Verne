@@ -68,7 +68,10 @@ permalinks:
 Tokens: `:slug`, `:year`, `:month`, `:day`, `:section`, `:filename`. A
 section without an explicit permalink defaults to `/<section>/<slug>/`.
 With `:year`, `:month` or `:day`, every page of the section needs a date,
-except its `_index.md`: the build stops on one that has none.
+except its `_index.md`: the build stops on one that has none. It also stops
+when two pages get the same address, whatever the case of its letters: keep
+`:slug` or `:filename` in the pattern. The same goes for a page at the
+address of a generated tag page, such as `/tags/` or `/tags/<slug>/`.
 
 ## `summary`
 

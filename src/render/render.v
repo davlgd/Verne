@@ -57,6 +57,7 @@ pub fn new(cfg config.Config, site &content.Site) !&Renderer {
 		r.engine.add_root(shared_template_root)
 	}
 	r.register_filters()
+	r.check_tag_pages()!
 	// Wipe before the asset pipeline writes — otherwise we'd erase the
 	// freshly-fingerprinted bundles below in build().
 	r.wipe_output_dir()!
@@ -148,6 +149,44 @@ pub fn (mut r Renderer) build() !int {
 	r.render_extras(site_obj)!
 	r.write_llms_index()!
 	return count
+}
+
+// check_tag_pages refuses a page that a generated page of the tags would replace.
+fn (r &Renderer) check_tag_pages() ! {
+	mut pages := map[string]&content.Page{}
+	for p in r.site.pages {
+		pages[content.disk_name(p.rel_permalink)] = p
+	}
+	for slug, name in r.tag_pages() {
+		address := '/${slug}/'
+		if p := pages[content.disk_name(address)] {
+			where := if content.same_path(p.rel_permalink, address) {
+				'written to ${address}'
+			} else {
+				'as some disks mix up ${p.rel_permalink} and ${address}'
+			}
+			return error('${p.source_path} would be replaced by ${name}, ${where}: move it to another address')
+		}
+	}
+}
+
+// tag_pages returns the pages that the theme has a template for: their address and
+// what they show.
+fn (r &Renderer) tag_pages() map[string]string {
+	mut pages := map[string]string{}
+	buckets := unsafe { r.site.taxonomies['tags'] }
+	if buckets.len == 0 {
+		return pages
+	}
+	if r.template_exists('_default/terms.html') {
+		pages['tags'] = 'the list of tags'
+	}
+	if r.template_exists('_default/term.html') {
+		for tag, _ in buckets {
+			pages['tags/' + template.slugify(tag)] = 'the page of the tag "${tag}"'
+		}
+	}
+	return pages
 }
 
 fn (r &Renderer) output_path_for(p &content.Page) string {

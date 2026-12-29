@@ -9,6 +9,7 @@ import x.json2
 import config
 import highlight
 import remote
+import template
 
 @[heap]
 pub struct Site {
@@ -100,6 +101,7 @@ pub fn build_site(cfg config.Config) !&Site {
 	site.merge_tag_spellings()
 	site.regular_pages = site.pages.filter(!it.is_section && !it.is_home)
 	site.compute_permalinks()!
+	site.check_unique_pages()!
 	site.compute_edit_urls()
 	site.build_sections()
 	site.build_taxonomies()!
@@ -549,6 +551,56 @@ fn (mut s Site) compute_permalinks() ! {
 		p.rel_permalink = rel
 		p.permalink = prefix + rel
 	}
+}
+
+// check_unique_pages refuses pages that would be written over each other.
+fn (s &Site) check_unique_pages() ! {
+	mut pages := map[string]&Page{}
+	for p in s.pages {
+		name := disk_name(p.rel_permalink)
+		other := pages[name] or {
+			pages[name] = p
+			continue
+		}
+		address := if same_path(p.rel_permalink, other.rel_permalink) {
+			clean_path(p.rel_permalink)
+		} else {
+			'${other.rel_permalink} and ${p.rel_permalink}, which some disks mix up'
+		}
+		return error('${source_name(other)} and ${source_name(p)} would both be written to ${address}: ${s.how_to_separate(other, p)}')
+	}
+}
+
+// disk_name returns the same text for two addresses that lead to the same file.
+// Case is ignored, as macOS and Windows disks ignore it. macOS also ignores
+// whether an accent is a character of its own, which is not detected here.
+pub fn disk_name(address string) string {
+	return template.lowercase(clean_path(address))
+}
+
+// same_path tells whether two addresses lead to the same file on every disk. A
+// permalink pattern can lack its first or its last slash.
+pub fn same_path(a string, b string) bool {
+	return clean_path(a) == clean_path(b)
+}
+
+fn clean_path(address string) string {
+	path := os.norm_path('/' + address.trim('/'))
+	return if path == '/' { path } else { path + '/' }
+}
+
+fn source_name(p &Page) string {
+	return if p.source_path == '' { 'the home page' } else { p.source_path }
+}
+
+fn (s &Site) how_to_separate(a &Page, b &Page) string {
+	for p in [a, b] {
+		pattern := s.cfg.permalinks[p.section] or { continue }
+		if !p.is_section && ![':slug', ':filename', ':contentbasename'].any(pattern.contains(it)) {
+			return 'add `:slug` to the `permalinks` pattern of `${p.section}`'
+		}
+	}
+	return 'rename one of them'
 }
 
 fn (s &Site) rel_permalink_for(p &Page) !string {
