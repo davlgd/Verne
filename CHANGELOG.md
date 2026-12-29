@@ -18,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A page whose date cannot be read now stops the build, with the file, the
   key and the value. The date used to be ignored. A page without a date is
   still valid (#14).
+- Tags that differ only by case are now one tag, shown with its most used
+  spelling, in the pages, the feeds, the sitemap and the tag cloud (#16).
+- The `slugify` filter now gives the address Verne writes tag pages to.
+  Accented Latin letters lose their accent (`Été` → `ete`), `C++` and `C#`
+  become `cplusplus` and `csharp`, other letters are kept (`日本`), and the
+  filter now drops punctuation instead of turning it into a dash (`node.js`
+  → `nodejs`). Tag pages whose name has such characters may move, as may
+  those with several spaces or dashes in a row, which now count as one
+  (#16).
+- The build stops when two different tags lead to the same address, or when
+  a tag has no letter or digit. They used to overwrite each other (#16).
 - A number other than 1 at the start of a line no longer cuts a paragraph
   to open a list, as in CommonMark.
 

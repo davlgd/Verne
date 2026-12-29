@@ -77,23 +77,7 @@ fn fn_length(v Value, _ []Value) !Value {
 }
 
 fn fn_slugify(v Value, _ []Value) !Value {
-	s := to_string(v).to_lower()
-	mut b := strings.new_builder(s.len)
-	mut last_dash := true
-	for c in s {
-		if (c >= `a` && c <= `z`) || (c >= `0` && c <= `9`) {
-			b.write_u8(c)
-			last_dash = false
-		} else if !last_dash {
-			b.write_u8(`-`)
-			last_dash = true
-		}
-	}
-	mut out := b.str()
-	if out.ends_with('-') {
-		out = out[..out.len - 1]
-	}
-	return Value(out)
+	return Value(slugify(to_string(v)))
 }
 
 fn fn_urlencode(v Value, _ []Value) !Value {

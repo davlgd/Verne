@@ -60,7 +60,7 @@ fn (mut r Renderer) write_sitemap() ! {
 	mut urls := []template.Value{}
 	for p in r.site.pages {
 		mut m := map[string]template.Value{}
-		m['loc'] = template.Value(p.permalink)
+		m['loc'] = template.Value(encode_non_ascii(p.permalink))
 		has_lm := p.date.unix() > 0
 		m['has_lastmod'] = template.Value(has_lm)
 		if has_lm {
@@ -74,18 +74,9 @@ fn (mut r Renderer) write_sitemap() ! {
 		if buckets.len == 0 {
 			continue
 		}
-		mut by_slug := map[string][]&content.Page{}
-		for term, term_pages in buckets {
-			slug := slugify(term)
-			mut merged := by_slug[slug] or { []&content.Page{} }
-			for tp in term_pages {
-				merged << tp
-			}
-			by_slug[slug] = merged
-			_ = term
-		}
 		mut all_latest := i64(0)
-		for slug, term_pages in by_slug {
+		for term, term_pages in buckets {
+			slug := template.slugify(term)
 			mut latest := i64(0)
 			for tp in term_pages {
 				d := tp.date.unix()
@@ -97,7 +88,7 @@ fn (mut r Renderer) write_sitemap() ! {
 				all_latest = latest
 			}
 			mut m := map[string]template.Value{}
-			m['loc'] = template.Value(r.cfg.base_url.trim_right('/') + '/${tax_name}/${slug}/')
+			m['loc'] = template.Value(encode_non_ascii(r.cfg.base_url.trim_right('/') + '/${tax_name}/${slug}/'))
 			m['has_lastmod'] = template.Value(latest > 0)
 			m['lastmod'] = template.Value(rfc3339_secs(time.unix(latest)))
 			urls << template.Value(m)
@@ -154,12 +145,12 @@ fn (mut r Renderer) write_taxonomy_rss() ! {
 
 	for term in keys {
 		term_pages := unsafe { tax_buckets[term] }
-		slug := slugify(term)
+		slug := template.slugify(term)
 		term_dir := os.join_path(tags_dir, slug)
 		os.mkdir_all(term_dir)!
 		title_term := term_title(term) + ' on ' + r.cfg.title
-		feed_url := r.cfg.base_url + 'tags/' + slug + '/index.xml'
-		link := r.cfg.base_url + 'tags/' + slug + '/'
+		link := encode_non_ascii(r.cfg.base_url + 'tags/' + slug + '/')
+		feed_url := link + 'index.xml'
 		r.write_one_rss(term_pages, false, title_term, 'Recent content in ' + title_term, os.join_path(term_dir, 'index.xml'), link, feed_url)!
 	}
 
@@ -286,6 +277,23 @@ fn absolutize_urls(html string, base_url string) string {
 	return out
 }
 
+// encode_non_ascii percent-encodes the characters that sitemaps and feeds do not
+// accept in a URL, and leaves the rest of it alone.
+fn encode_non_ascii(url string) string {
+	if url.is_ascii() {
+		return url
+	}
+	mut out := strings.new_builder(url.len * 2)
+	for c in url {
+		if c < 0x80 {
+			out.write_u8(c)
+		} else {
+			out.write_string('%${c:02X}')
+		}
+	}
+	return out.str()
+}
+
 fn rfc3339_secs(t time.Time) string {
 	return '${t.year:04d}-${t.month:02d}-${t.day:02d}T${t.hour:02d}:${t.minute:02d}:${t.second:02d}Z'
 }
@@ -323,18 +331,6 @@ fn term_title(term string) string {
 	return term
 }
 
-fn slugify(s string) string {
-	mut out := strings.new_builder(s.len)
-	for c in s.to_lower() {
-		match c {
-			`a`...`z`, `0`...`9` { out.write_u8(c) }
-			` `, `-`, `_`, `\t` { out.write_u8(`-`) }
-			else {}
-		}
-	}
-	return out.str()
-}
-
 fn (mut r Renderer) write_taxonomy_pages(site_obj template.Object) ! {
 	tax_buckets := unsafe { r.site.taxonomies['tags'] }
 	if tax_buckets.len == 0 {
@@ -354,7 +350,7 @@ fn (mut r Renderer) write_taxonomy_pages(site_obj template.Object) ! {
 		keys.sort()
 		for term in keys {
 			pages := unsafe { tax_buckets[term] }
-			term_dir := os.join_path(tags_dir, slugify(term))
+			term_dir := os.join_path(tags_dir, template.slugify(term))
 			os.mkdir_all(term_dir)!
 			page := r.synth_term_page(term, pages)
 			mut ctx := r.base_context(site_obj)
@@ -377,7 +373,7 @@ fn (r &Renderer) synth_page(section string, name string) &content.Page {
 }
 
 fn (r &Renderer) synth_term_page(term string, pages []&content.Page) &content.Page {
-	slug := slugify(term)
+	slug := template.slugify(term)
 	mut params := map[string]yaml.Value{}
 	params['term'] = yaml.Value(term)
 	return &content.Page{
@@ -386,7 +382,7 @@ fn (r &Renderer) synth_term_page(term string, pages []&content.Page) &content.Pa
 		base_filename: slug
 		is_section:    true
 		rel_permalink: '/tags/' + slug + '/'
-		permalink:     r.cfg.base_url.trim_right('/') + '/tags/' + slug + '/'
+		permalink:     encode_non_ascii(r.cfg.base_url.trim_right('/') + '/tags/' + slug + '/')
 		pages_in:      pages.clone()
 		params:        params
 	}

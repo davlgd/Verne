@@ -30,7 +30,7 @@
 
   <section class="vbg-archives-list" data-archive-list>
     {%- for p in site.posts %}
-    <article class="vbg-archive-row" data-archive-row data-tags="{{ p.params.tags | join(",") }}" data-q="{{ p.title }} {{ p.params.description | default(p.description) }}" data-year="{{ p.date | format_date("2006") }}">
+    <article class="vbg-archive-row" data-archive-row data-tags="{{ p.tags | join(",") }}" data-q="{{ p.title }} {{ p.params.description | default(p.description) }}" data-year="{{ p.date | format_date("2006") | default("undated") }}">
       <span class="vbg-archive-date">{{ p.date | format_date("Jan 02") | lower }}</span>
       <div class="vbg-archive-body">
         <a class="vbg-archive-title" href="{{ p.relpermalink }}">{{ p.title }}</a>

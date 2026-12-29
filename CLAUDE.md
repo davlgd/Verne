@@ -23,9 +23,9 @@ DSL spec does not require it, do not implement it. Add a TODO instead.
 
 - **V style**: `v fmt -w` everything. No exceptions.
 - **No external V dependencies**. Standard library only — today that is
-  `os`, `time`, `strings`, `crypto.sha256`, `encoding.base64`, `x.json2`,
-  and `net` / `net.http` / `net.urllib` for the dev server and the remote
-  fetch.
+  `os`, `time`, `strings`, `crypto.sha256`, `encoding.base64`,
+  `encoding.utf8`, `x.json2`, and `net` / `net.http` / `net.urllib` for the
+  dev server and the remote fetch.
 - **Modules are flat** under `src/<name>/`, siblings of `src/main.v`,
   so V resolves them as local imports without `VMODULES`. Each module has a
   `*_test.v` next to its source files. Tests are run with `mise run test`

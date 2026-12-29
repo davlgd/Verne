@@ -307,6 +307,39 @@ fn test_html_fallback_shortcode_sees_body_as_safe() {
 	assert got == '<div><b>x</b></div>', got
 }
 
+fn test_slugify_table() {
+	cases := {
+		'Rust':               'rust'
+		'already-a-slug-2':   'already-a-slug-2'
+		'Hello, World!':      'hello-world'
+		' a  -  b_c\td ':     'a-b-c-d'
+		'node.js':            'nodejs'
+		'CI/CD':              'cicd'
+		'C':                  'c'
+		'C++':                'cplusplus'
+		'C#':                 'csharp'
+		'C++17':              'cplusplus17'
+		'C# & F#':            'csharp-fsharp'
+		'a+b':                'ab'
+		'issue #1':           'issue-1'
+		'Été à Paris':        'ete-a-paris'
+		'E\u0301te\u0301':    'ete'
+		'Straße, œuf, Łódź':  'strasse-oeuf-lodz'
+		'Tiếng Việt':         'tieng-viet'
+		'日本':               '日本'
+		'Привет, Мир':        'привет-мир'
+		'l’œuvre — « deux »': 'loeuvre-deux'
+		'!!!':                ''
+		'':                   ''
+	}
+	for name, want in cases {
+		assert slugify(name) == want, name
+		assert render('{{ s | slugify }}', {
+			's': Value(name)
+		}) == want, name
+	}
+}
+
 fn test_missing_date_is_falsy_and_prints_nothing() {
 	ctx := {
 		'd': Value(DateValue{})

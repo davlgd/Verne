@@ -347,3 +347,68 @@ fn test_undated_posts_leave_stats_and_heatmap_alone() {
 	assert compute_posts_stats([undated]).uptime_years == 0
 	assert compute_heatmap([undated]).len == 0
 }
+
+fn tagged_site(tags ...[]string) &Site {
+	mut site := &Site{
+		cfg: config.Config{
+			taxonomies: {
+				'tag': 'tags'
+			}
+		}
+	}
+	for i, list in tags {
+		site.pages << &Page{
+			section:       'posts'
+			base_filename: 'p${i}'
+			source_path:   'p${i}.md'
+			tags:          list
+		}
+	}
+	site.merge_tag_spellings()
+	return site
+}
+
+fn test_tags_that_differ_by_case_are_one_tag() {
+	mut site := tagged_site(['Blog', 'Été'], ['blog', 'été'], ['blog', 'Blog'], ['Rust'])
+	site.build_taxonomies()!
+	site.compute_aggregates()
+	// `Blog` and `blog` are used twice each: the first in order is kept.
+	assert site.pages.map(it.tags) == [['Blog', 'Été'], ['Blog', 'Été'], ['Blog'], ['Rust']]
+	buckets := unsafe { site.taxonomies['tags'] }
+	assert buckets.keys() == ['Blog', 'Été', 'Rust']
+	assert unsafe { buckets['Blog'] }.len == 3
+	assert site.popular_tags.map('${it.name} ${it.count}') == ['Blog 3', 'Été 2', 'Rust 1']
+}
+
+fn test_the_most_used_spelling_wins() {
+	site := tagged_site(['API'], ['Api'], ['Api'])
+	assert site.pages.all(it.tags == ['Api'])
+}
+
+fn test_distinct_tags_never_share_an_address() {
+	mut fine := tagged_site(['C', 'C++', 'C#', 'node.js', '日本'])
+	fine.build_taxonomies()!
+	assert unsafe { fine.taxonomies['tags'] }.len == 5
+	for tags, want in {
+		'web dev|web-dev': '/tags/web-dev/'
+		'Été|Ete':         '/tags/ete/'
+		'ok|!!!':          '"!!!"'
+	} {
+		mut site := tagged_site(tags.split('|'))
+		site.build_taxonomies() or {
+			assert err.msg().contains(want), err.msg()
+			assert err.msg().contains('p0.md'), err.msg()
+			continue
+		}
+		assert false, 'accepted ${tags}'
+	}
+}
+
+fn test_tag_text() {
+	assert tag_text(yaml.Value(' Go '))! == 'Go'
+	assert tag_text(yaml.Value(i64(2026)))! == '2026'
+	for value in [yaml.Value(1.1), yaml.Value(true), yaml.Value([yaml.Value('a')])] {
+		tag_text(value) or { continue }
+		assert false, 'accepted ${value}'
+	}
+}

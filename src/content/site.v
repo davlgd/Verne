@@ -101,11 +101,12 @@ pub fn build_site(cfg config.Config) !&Site {
 		p.body_html = highlight.fill(p.body_html, blocks)
 	}
 	site.ensure_home()
+	site.merge_tag_spellings()
 	site.regular_pages = site.pages.filter(!it.is_section && !it.is_home)
 	site.compute_permalinks()
 	site.compute_edit_urls()
 	site.build_sections()
-	site.build_taxonomies()
+	site.build_taxonomies()!
 	site.link_section_neighbors()
 	site.compute_chapter_numbers()
 	site.compute_aggregates()
@@ -595,7 +596,7 @@ fn (mut s Site) build_sections() {
 	}
 }
 
-fn (mut s Site) build_taxonomies() {
+fn (mut s Site) build_taxonomies() ! {
 	for tax_singular, tax_plural in s.cfg.taxonomies {
 		mut buckets := map[string][]&Page{}
 		_ = tax_singular
@@ -611,6 +612,7 @@ fn (mut s Site) build_taxonomies() {
 				}
 			}
 		}
+		check_tag_slugs(buckets)!
 		s.taxonomies[tax_plural] = buckets.move()
 	}
 }

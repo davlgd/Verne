@@ -33,7 +33,10 @@ Recognised top-level keys:
   value that is not a valid date. Leave the key out for an undated page.
 - **`tags`** — *string array.* Generates `/tags/<slug>/` index pages and
   per-tag RSS feeds when `taxonomies:` includes a `tags` plural in
-  `verne.yaml` (off by default).
+  `verne.yaml` (off by default). Tags that differ only by case (`Blog`,
+  `blog`) are the same tag, shown with its most used spelling. The build
+  stops when two other tags lead to the same `<slug>`, such as `web dev`
+  and `web-dev`.
 - **`lastmod`** — *date.* Optional last-modified timestamp.
 - **`llms`** — *bool or `"optional"`, default `true`.* Controls how the
   page appears in the [llmstxt.org](https://llmstxt.org/) outputs.
