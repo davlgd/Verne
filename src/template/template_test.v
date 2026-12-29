@@ -332,6 +332,7 @@ fn test_slugify_table() {
 		'Nǐ hǎo':             'ni-hao'
 		'Ni\u030c ha\u030co': 'ni-hao'
 		'ẅ ṣ ḥ ǿ':            'w-s-h-o'
+		'µC':                 'µc'
 		'🚀':                 ''
 		'🚀 Launch':          'launch'
 		'!!!':                ''

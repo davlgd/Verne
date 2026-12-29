@@ -96,10 +96,6 @@ pub fn build_site(cfg config.Config) !&Site {
 	}
 	mut batch := &highlight.Batch{}
 	site.walk(content_dir, '', mut batch)!
-	blocks := batch.run(highlight.Options{}, root)
-	for mut p in site.pages {
-		p.body_html = highlight.fill(p.body_html, blocks)
-	}
 	site.ensure_home()
 	site.merge_tag_spellings()
 	site.regular_pages = site.pages.filter(!it.is_section && !it.is_home)
@@ -110,6 +106,11 @@ pub fn build_site(cfg config.Config) !&Site {
 	site.link_section_neighbors()
 	site.compute_chapter_numbers()
 	site.compute_aggregates()
+	// Last, because it is slow: the errors above must not wait for it.
+	blocks := batch.run(highlight.Options{}, root)
+	for mut p in site.pages {
+		p.body_html = highlight.fill(p.body_html, blocks)
+	}
 	return site
 }
 

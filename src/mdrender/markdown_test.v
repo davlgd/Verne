@@ -344,8 +344,10 @@ fn test_code_block_indented_less_than_the_item_text() {
 }
 
 fn test_text_after_an_open_fence_leaves_the_item() {
-	got := render_default('- ```\n  a\nb')
-	assert got.ends_with('</ul>\n<p>b</p>\n'), got
+	for src in ['- ```\n  a\nb', '- a\n\t```\n\ta\nb', '- a\n  * * *\nb'] {
+		got := render_default(src)
+		assert got.ends_with('</ul>\n<p>b</p>\n'), got
+	}
 }
 
 fn test_blocks_in_an_item_accept_a_margin() {
@@ -374,6 +376,10 @@ fn test_toc_and_plain_follow_every_code_block() {
 	assert toc.count('<li>') == 1, toc
 	assert toc.contains('Real'), toc
 	assert plain(src).ends_with('## code Real title'), plain(src)
+	assert plain('- a\n\t```sh\n\t# b\n\t```\n') == 'a # b'
+	for closed in ['- ```sh\n\tmake\n\t```\n\n  ## Install', '* * *\n\n  ```sh\nmake\n  ```\n\n## Install'] {
+		assert table_of_contents(closed).contains('Install'), closed
+	}
 	// The block ends with its item, even without a closing fence.
 	for unclosed in ['- ```sh\n  make\n\n## Install\n', '1. - ```sh\n     make\n## Install\n',
 		'- \n\n  ```sh\n  make\n\n## Install\n', '- \n  - \n\n  ```sh\n  make\n\n## Install\n',

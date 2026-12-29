@@ -129,7 +129,8 @@ struct OpenBlock {
 
 // next returns the block open once `line` is read.
 fn (b OpenBlock) next(line string) OpenBlock {
-	fence := next_fence(b.fence, line)
+	// The renderer strips the indentation of the item, tabs included.
+	fence := next_fence(b.fence, line.trim_left(' \t'))
 	if b.fence != '' || fence != '' {
 		return OpenBlock{
 			fence: fence
@@ -228,6 +229,12 @@ fn (c CodeTracker) next(lines []string, i int) CodeTracker {
 	}
 }
 
+// item_marker returns the marker of the list item that `line` starts: `* * *` is
+// a rule, not nested items.
+fn item_marker(line string) ?ListMarker {
+	return if is_hr(line.trim_space()) { none } else { list_marker(line) }
+}
+
 // item_indents returns, for each list item started on `line`, the columns that
 // keep a later line in it.
 fn item_indents(line string) []int {
@@ -235,7 +242,7 @@ fn item_indents(line string) []int {
 	mut text := line
 	mut column := 0
 	for _ in 0 .. max_list_depth {
-		marker := list_marker(text) or { break }
+		marker := item_marker(text) or { break }
 		needed << column + marker.indent + 2
 		column += marker.width
 		text = marker.text
@@ -246,7 +253,7 @@ fn item_indents(line string) []int {
 fn after_markers(line string) string {
 	mut text := line
 	for _ in 0 .. max_list_depth {
-		marker := list_marker(text) or { break }
+		marker := item_marker(text) or { break }
 		text = marker.text
 	}
 	return text
