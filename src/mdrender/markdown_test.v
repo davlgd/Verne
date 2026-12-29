@@ -294,6 +294,9 @@ fn test_lists() {
 		RenderCase{'text right after HTML in a nested item', '- a\n  - b\n\n    <div>\n    </div>\nc', '<ul>\n<li>a\n<ul>\n<li>\n<p>b</p>\n<div>\n</div>\n</li>\n</ul>\n</li>\n</ul>\n<p>c</p>\n'},
 		RenderCase{'item starting with a block tag', '- <div>*a*</div>\n\n  b\n- <p>c</p>\nd', '<ul>\n<li>\n<div>*a*</div>\n<p>b</p>\n</li>\n<li>\n<p>c</p>\n</li>\n</ul>\n<p>d</p>\n'},
 		RenderCase{'wrapped text after an item with HTML', '- a\n  - <div>x</div>\n  - b\nc', '<ul>\n<li>a\n<ul>\n<li>\n<div>x</div>\n</li>\n<li>b\nc</li>\n</ul>\n</li>\n</ul>\n'},
+		RenderCase{'number with a parenthesis', '1) a\n2) b', '<ol>\n<li>a</li>\n<li>b</li>\n</ol>\n'},
+		RenderCase{'plus as a bullet', '+ a\n+ b', '<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n'},
+		RenderCase{'number too long for a list', '1234567890. a', '<p>1234567890. a</p>\n'},
 		RenderCase{'rule right after a list', '- a\n---\n', '<ul>\n<li>a</li>\n</ul>\n<hr>\n'},
 		RenderCase{'other kind of list', '- a\n2. b', '<ul>\n<li>a</li>\n</ul>\n<ol start="2">\n<li>b</li>\n</ol>\n'},
 		RenderCase{'three levels under a number, 2 spaces', '1. a\n  - b\n    - c', '<ol>\n<li>a\n<ul>\n<li>b\n<ul>\n<li>c</li>\n</ul>\n</li>\n</ul>\n</li>\n</ol>\n'},
@@ -356,8 +359,10 @@ fn test_text_after_an_open_fence_leaves_the_item() {
 }
 
 fn test_text_wraps_after_an_item_with_an_open_fence() {
-	got := render_default('- a\n  - ```\n    x\n  - b\nc')
+	mut got := render_default('- a\n  - ```\n    x\n  - b\nc')
 	assert got.ends_with('<li>b\nc</li>\n</ul>\n</li>\n</ul>\n'), got
+	got = render_default('1. a\n  - ```sh\n    x\n    ```\n  - b\nwrapped\n2. c')
+	assert got.ends_with('<li>b\nwrapped</li>\n</ul>\n</li>\n<li>c</li>\n</ol>\n'), got
 }
 
 fn test_blocks_in_an_item_accept_a_margin() {
@@ -395,6 +400,7 @@ fn test_toc_and_plain_follow_every_code_block() {
 		assert !plain(heading).contains('#'), plain(heading)
 	}
 	assert table_of_contents('a\n2. ## b') == ''
+	assert table_of_contents('1. a\n  - ```sh\n    ## comment\n    ```\n') == ''
 	// Lines that look like a fence without being one.
 	for text in ['<div>\n## a\n</div>\n\n## Install', 'a\n| b |\n| --- |\n    ```\n\n## Install',
 		'a\n    ```\n\n## Install', '<pre>\n```\n</pre>\n\n## Install',

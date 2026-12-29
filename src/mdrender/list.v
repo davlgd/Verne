@@ -217,8 +217,8 @@ fn (c BlockTracker) next(lines []string, i int) BlockTracker {
 	mut line := lines[i]
 	mut open := c.open
 	mut items := c.items.clone()
+	indent := indent_of(line)
 	if items.len > 0 {
-		indent := indent_of(line)
 		if indent < items.last().needed && line.trim_space() != ''
 			&& !(open.text && is_wrapped_text(lines, i)) {
 			items = items.filter(indent >= it.needed)
@@ -226,7 +226,9 @@ fn (c BlockTracker) next(lines []string, i int) BlockTracker {
 		}
 	}
 	was_code := open.fence != ''
-	column := if items.len > 0 { items.last().text } else { 0 }
+	// A line can be indented less than the text of the item that holds it.
+	text_column := if items.len > 0 { items.last().text } else { 0 }
+	column := if indent < text_column { indent } else { text_column }
 	line = dedent(line, column)
 	mut text := line
 	if !was_code && !open.goes_on_with(line) {
