@@ -149,4 +149,8 @@ fn test_rebuild_swaps_in_a_good_build_and_keeps_the_last_one_on_failure() {
 	rebuild(killed, ServerOptions{}, cfg) or { failure = err.msg() }
 	assert failure != ''
 	assert os.read_file(page)! == 'new'
+
+	rebuild(os.join_path(root, 'gone'), ServerOptions{}, cfg) or { failure = err.msg() }
+	assert failure.contains('restart the server')
+	assert os.read_file(page)! == 'new'
 }
