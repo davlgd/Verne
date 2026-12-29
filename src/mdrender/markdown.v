@@ -44,9 +44,9 @@ pub fn render(src string, opts Options) string {
 }
 
 struct Renderer {
-	opts       Options
-	in_item    bool // rendering the content of a list item
-	list_depth int
+	opts    Options
+	in_item bool // rendering the content of a list item
+	depth   int
 mut:
 	out        strings.Builder = strings.new_builder(1024)
 	paragraphs []ParagraphSpan // set in list items only
@@ -86,11 +86,11 @@ fn (mut r Renderer) render_lines(lines []string) string {
 			i++
 			continue
 		}
-		if quoted_text(line) != none {
+		if r.depth < max_depth && quoted_text(line) != none {
 			i = r.blockquote(lines, i)
 			continue
 		}
-		if r.list_depth < max_list_depth {
+		if r.depth < max_depth {
 			if marker := list_marker(line) {
 				i = r.list(lines, i, marker)
 				continue
@@ -200,7 +200,7 @@ pub fn table_of_contents(src string) string {
 	mut headings := []Heading{}
 	lines := src.split_into_lines()
 	mut i := 0
-	mut code := CodeTracker{}
+	mut code := BlockTracker{}
 	for i < lines.len {
 		l := lines[i]
 		t := l.trim_left(' ')
@@ -444,8 +444,8 @@ fn (mut r Renderer) blockquote(lines []string, start int) int {
 		r.out.write_string('<blockquote>\n')
 	}
 	mut inner := Renderer{
-		opts:       r.opts
-		list_depth: r.list_depth
+		opts:  r.opts
+		depth: r.depth + 1
 	}
 	r.out.write_string(inner.render(buf.str()))
 	r.out.write_string('</blockquote>\n')
@@ -679,8 +679,10 @@ fn is_html_block_start(line string) bool {
 	return false
 }
 
-// block_tags are the elements that end a paragraph, as in CommonMark; the others,
-// such as `<kbd>`, are part of its text.
+// block_tags are the elements that start an HTML block even after a margin or a
+// list marker, and that an unindented line cannot add to a list item. Unlike in
+// CommonMark, they do not end a paragraph. The others, such as `<kbd>`, can be
+// part of a text.
 const block_tags = ['address', 'article', 'aside', 'blockquote', 'body', 'center', 'dd', 'details',
 	'dialog', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2',
 	'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'iframe', 'legend', 'li', 'main', 'menu', 'nav', 'ol',
@@ -1139,7 +1141,7 @@ pub fn escape_attr(s string) string {
 // search indexing or excerpts.
 pub fn plain(src string) string {
 	mut out := strings.new_builder(src.len)
-	mut code := CodeTracker{}
+	mut code := BlockTracker{}
 	lines := src.replace('\r\n', '\n').split('\n')
 	for i, line in lines {
 		code = code.next(lines, i)

@@ -4,6 +4,7 @@ import config
 import content
 import os
 import time
+import yaml
 
 fn test_summary_html_stops_after_two_paragraphs() {
 	assert summary_html('<p>a</p>\n<p>b</p>\n<p>c</p>\n') == '<p>a</p>\n<p>b</p>'
@@ -33,6 +34,13 @@ fn test_encode_non_ascii() {
 fn test_summary_html_never_cuts_a_quote() {
 	quote := '<blockquote role="note">\n<p class="callout-badge">Note</p>\n<p>a</p>\n</blockquote>'
 	assert summary_html('${quote}\n<p>b</p>\n') == quote
+}
+
+fn test_summary_html_never_cuts_a_raw_container() {
+	for tag in ['div', 'details', 'section'] {
+		whole := '<${tag} class="x">\n<p>a</p>\n<p>b</p>\n</${tag}>'
+		assert summary_html('${whole}\n<p>c</p>\n') == whole
+	}
 }
 
 fn write_site(root string, posts map[string]string) {
@@ -112,4 +120,46 @@ fn test_tag_links_pages_feeds_and_sitemap_agree() {
 		return
 	}
 	assert false, 'accepted an invalid date'
+}
+
+fn test_build_site_applies_date_and_tag_rules() {
+	root := os.join_path(os.temp_dir(), 'verne-rules-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	cfg := config.Config{
+		root:       root
+		permalinks: {
+			'posts': '/:year/:slug/'
+		}
+		taxonomies: {
+			'tag': 'tags'
+		}
+	}
+	// The index of a section needs no date, whatever the permalink of its pages.
+	write_site(root, {
+		'_index': ''
+		'a':      'date: 2026-01-02\ntags:\n  - Blog\n'
+		'b':      'date: 2026-01-03\ntags:\n  - blog\n'
+	})
+	site := content.build_site(cfg)!
+	b := site.pages.filter(it.title == 'b')[0]
+	assert b.rel_permalink == '/2026/b/'
+	assert b.tags == ['Blog']
+	assert b.params['tags'] or { yaml.Value('') } == yaml.Value([yaml.Value('blog')])
+	assert site.pages.any(it.rel_permalink == '/posts/')
+
+	for front, want in {
+		'':                                    'needs a date'
+		'date: 2026-01-02\ntags:\n  - 1.10\n': 'tag'
+	} {
+		write_site(root, {
+			'bad': front
+		})
+		content.build_site(cfg) or {
+			assert err.msg().contains('bad.md') && err.msg().contains(want), err.msg()
+			continue
+		}
+		assert false, 'accepted ${front}'
+	}
 }

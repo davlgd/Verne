@@ -406,6 +406,15 @@ fn test_distinct_tags_never_share_an_address() {
 	}
 }
 
+fn test_tags_with_another_accent_encoding_get_a_clear_error() {
+	mut site := tagged_site(['Été'], ['E\u0301te\u0301'])
+	site.build_taxonomies() or {
+		assert err.msg().contains('not encoded the same way'), err.msg()
+		return
+	}
+	assert false, 'accepted both'
+}
+
 fn test_tag_text() {
 	assert tag_text(yaml.Value(' Go '))! == 'Go'
 	assert tag_text(yaml.Value(i64(2026)))! == '2026'

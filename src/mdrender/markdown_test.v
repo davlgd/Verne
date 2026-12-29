@@ -293,6 +293,7 @@ fn test_lists() {
 		RenderCase{'text right after a quote in a nested item', '- a\n  - b\n    > q\nc', '<ul>\n<li>a\n<ul>\n<li>b\n<blockquote>\n<p>q</p>\n</blockquote>\n</li>\n</ul>\n</li>\n</ul>\n<p>c</p>\n'},
 		RenderCase{'text right after HTML in a nested item', '- a\n  - b\n\n    <div>\n    </div>\nc', '<ul>\n<li>a\n<ul>\n<li>\n<p>b</p>\n<div>\n</div>\n</li>\n</ul>\n</li>\n</ul>\n<p>c</p>\n'},
 		RenderCase{'item starting with a block tag', '- <div>*a*</div>\n\n  b\n- <p>c</p>\nd', '<ul>\n<li>\n<div>*a*</div>\n<p>b</p>\n</li>\n<li>\n<p>c</p>\n</li>\n</ul>\n<p>d</p>\n'},
+		RenderCase{'wrapped text after an item with HTML', '- a\n  - <div>x</div>\n  - b\nc', '<ul>\n<li>a\n<ul>\n<li>\n<div>x</div>\n</li>\n<li>b\nc</li>\n</ul>\n</li>\n</ul>\n'},
 		RenderCase{'rule right after a list', '- a\n---\n', '<ul>\n<li>a</li>\n</ul>\n<hr>\n'},
 		RenderCase{'other kind of list', '- a\n2. b', '<ul>\n<li>a</li>\n</ul>\n<ol start="2">\n<li>b</li>\n</ol>\n'},
 		RenderCase{'three levels under a number, 2 spaces', '1. a\n  - b\n    - c', '<ol>\n<li>a\n<ul>\n<li>b\n<ul>\n<li>c</li>\n</ul>\n</li>\n</ul>\n</li>\n</ol>\n'},
@@ -324,11 +325,15 @@ fn test_indented_fence_loses_its_own_indentation_only() {
 
 fn test_deep_nesting_is_bounded() {
 	got := render_default('- * '.repeat(20_000) + 'end')
-	assert got.count('<ul>') == max_list_depth
-	assert got.count('</ul>') == max_list_depth
+	assert got.count('<ul>') == max_depth
+	assert got.count('</ul>') == max_depth
 	assert got.contains('end')
-	quoted := render_default('- > '.repeat(1_000) + 'end')
-	assert quoted.count('<ul>') == max_list_depth
+	quotes := render_default('> '.repeat(20_000) + 'end')
+	assert quotes.count('<blockquote>') == max_depth
+	assert quotes.count('</blockquote>') == max_depth
+	assert quotes.contains('end')
+	mixed := render_default('- > '.repeat(1_000) + 'end')
+	assert mixed.count('<ul>') + mixed.count('<blockquote>') == max_depth
 }
 
 fn test_a_paragraph_can_start_with_an_autolink() {
@@ -348,6 +353,11 @@ fn test_text_after_an_open_fence_leaves_the_item() {
 		got := render_default(src)
 		assert got.ends_with('</ul>\n<p>b</p>\n'), got
 	}
+}
+
+fn test_text_wraps_after_an_item_with_an_open_fence() {
+	got := render_default('- a\n  - ```\n    x\n  - b\nc')
+	assert got.ends_with('<li>b\nc</li>\n</ul>\n</li>\n</ul>\n'), got
 }
 
 fn test_blocks_in_an_item_accept_a_margin() {
