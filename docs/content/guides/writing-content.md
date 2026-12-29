@@ -44,6 +44,12 @@ Recognised top-level keys:
 - **`lastmod`** — *date, default `date`.* Last change of the page, for the
   sitemap, the feeds and the JSON-LD. Written like `date`, which replaces
   it when it is later.
+- **`draft`** — *bool, default `false`.* `true` leaves the page out of every
+  output, unless `verne build` or `verne server` gets `--drafts`. A draft
+  `_index.md` only leaves out the page of the section, not the pages it
+  holds, and a `summary:` entry in `verne.yaml` keeps its link. To publish
+  a page on a given date, see `holdFuturePages` in the
+  [configuration](/reference/configuration/).
 - **`llms`** — *bool or `"optional"`, default `true`.* Controls how the
   page appears in the [llmstxt.org](https://llmstxt.org/) outputs.
   - `false` skips the page entirely (no `.html.md` twin, absent from

@@ -2,6 +2,7 @@ module main
 
 import os
 import config
+import highlight
 
 fn test_inject_livereload_goes_before_the_body_close() {
 	out := inject_livereload('<html><body><p>hi</p></body></html>')
@@ -93,6 +94,14 @@ fn test_build_args_repeat_the_server_command_line() {
 		'-u',
 		'http://x/',
 	]
+	assert build_args(ServerOptions{ dir: 'site', drafts: true }, '/out') == [
+		'build',
+		'-o',
+		'/out',
+		'-r',
+		'site',
+		'--drafts',
+	]
 	assert build_args(ServerOptions{ config_file: 'a.yaml', output_dir: 'dist' }, '/out') == [
 		'build',
 		'-o',
@@ -100,6 +109,42 @@ fn test_build_args_repeat_the_server_command_line() {
 		'-c',
 		'a.yaml',
 	]
+}
+
+fn test_drafts_flag_reaches_the_build() {
+	highlight.ensure_available() or {
+		eprintln('skipped: ${err}')
+		return
+	}
+	root := os.join_path(os.temp_dir(), 'verne-cli-drafts-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	templates := os.join_path(root, 'themes', 't', 'templates', '_default')
+	os.mkdir_all(templates)!
+	os.mkdir_all(os.join_path(root, 'content'))!
+	os.write_file(os.join_path(root, 'verne.yaml'), 'title: T\ntheme: t\n')!
+	for file in ['css/fonts.css', 'css/style.css', 'js/app.js'] {
+		asset := os.join_path(root, 'themes', 't', 'assets', file)
+		os.mkdir_all(os.dir(asset))!
+		os.write_file(asset, '')!
+	}
+	for name in ['single', 'list'] {
+		os.write_file(os.join_path(templates, '${name}.html'), '{{ page.title }}')!
+	}
+	os.write_file(os.join_path(root, 'content', 'wip.md'), '---\ntitle: Wip\ndraft: true\n---\n')!
+	page := os.join_path(root, 'public', 'wip', 'index.html')
+	cmd_build([root])!
+	assert !os.exists(page)
+	for flag in ['-D', '--drafts'] {
+		cmd_build([root, flag])!
+		assert os.exists(page), flag
+		os.rm(page)!
+	}
+	assert resolve_server_cfg(ServerOptions{ dir: root, drafts: true })!.include_drafts
+	assert !resolve_server_cfg(ServerOptions{ dir: root })!.include_drafts
+	assert left_out_note(0, 0) == none
+	assert left_out_note(0, 3)? == 'Left out 3 dated in the future (--drafts includes them)'
 }
 
 // fake_verne writes a stand-in for the verne binary: `rebuild` calls it as
@@ -138,8 +183,13 @@ fn test_rebuild_swaps_in_a_good_build_and_keeps_the_last_one_on_failure() {
 
 	// The build only succeeds when the server's own options reach it.
 	good := fake_verne(root, '[ "$4 $5" = "-r site" ] && mkdir -p "$3" && printf new > "$3/index.html"')
-	rebuild(good, ServerOptions{ dir: 'site' }, cfg)!
+	assert rebuild(good, ServerOptions{ dir: 'site' }, cfg)! == ''
 	assert os.read_file(page)! == 'new'
+
+	note := left_out_note(2, 1) or { '' }
+	assert note == 'Left out 2 marked `draft: true` and 1 dated in the future (--drafts includes them)'
+	noted := fake_verne(root, 'mkdir -p "$3" && printf new > "$3/index.html"; echo "Built 3 pages"; echo \'${note}\'')
+	assert rebuild(noted, ServerOptions{}, cfg)! == note
 
 	bad := fake_verne(root, 'echo "verne: template: boom" >&2; exit 1')
 	mut failure := ''

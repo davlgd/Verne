@@ -30,6 +30,8 @@ pub mut:
 	projects              []Project     // GitHub repos fetched at build time
 	projects_error        string        // empty on success
 	warnings              []string      // for the author, printed by the CLI
+	drafts                int           // pages left out because of `draft: true`
+	scheduled             int           // pages left out until their date
 	recent_posts          []&Page       // newest-first, capped at recent_posts_limit
 	has_more_posts        bool          // true when total posts > recent_posts_limit
 }
@@ -435,8 +437,26 @@ fn (mut s Site) walk(dir string, section string, mut batch highlight.Batch) ! {
 		page := load_page(s.cfg.root, full, section, date_keys, s.cfg.base_url, batch) or {
 			return error('site: ${err}')
 		}
-		s.pages << page
+		if s.is_published(page) {
+			s.pages << page
+		}
 	}
+}
+
+// is_published also counts the pages left out, for the CLI to report them.
+fn (mut s Site) is_published(p &Page) bool {
+	if s.cfg.include_drafts {
+		return true
+	}
+	if p.draft {
+		s.drafts++
+		return false
+	}
+	if s.cfg.hold_future && p.date.unix() > time.now().unix() && p.has_date() {
+		s.scheduled++
+		return false
+	}
+	return true
 }
 
 fn (mut s Site) compute_permalinks() ! {

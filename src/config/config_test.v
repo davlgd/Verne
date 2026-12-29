@@ -324,6 +324,7 @@ locale: no
 baseURL: "https://a.b/"
 theme: on
 enableRobotsTXT: true
+holdFuturePages: true
 llms: {enabled: Off}
 frontmatter: {date: [pubDatetime, publishDate]}
 permalinks: {posts: false, notes: /n/:slug/}
@@ -335,6 +336,7 @@ summary: [{header: 1.10}, {title: Yes, url: /x/}]
 	}
 	cfg := load_file(path)!
 	assert cfg.title == '2026' && cfg.locale == 'no' && cfg.theme == 'on'
+	assert cfg.hold_future && !cfg.include_drafts
 	assert cfg.enable_robots && !cfg.llms_enabled
 	assert cfg.frontmatter_map['date'] == ['pubDatetime', 'publishDate']
 	assert cfg.permalinks == {
@@ -379,4 +381,29 @@ summary: [{header: 1.10}, {title: Yes, url: /x/}]
 		}
 		assert false, 'accepted ${text}'
 	}
+}
+
+fn test_hold_future_pages_must_be_a_boolean() {
+	for value, want in {
+		'true':  'true'
+		'false': 'false'
+		'soon':  'error'
+		'"yes"': 'error'
+		'':      'error'
+	} {
+		path := write_config('hold', 'title: t\ntheme: t\nholdFuturePages: ${value}\n')!
+		mut got := 'error'
+		if cfg := load_file(path) {
+			got = cfg.hold_future.str()
+		} else {
+			assert err.msg().contains('`holdFuturePages` must be true or false'), err.msg()
+		}
+		os.rmdir_all(os.dir(path))!
+		assert got == want, value
+	}
+	path := write_config('hold-default', 'title: t\ntheme: t\n')!
+	defer {
+		os.rmdir_all(os.dir(path)) or {}
+	}
+	assert !load_file(path)!.hold_future
 }
