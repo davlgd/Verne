@@ -4,9 +4,9 @@ module mdrender
 
 import strings
 
-// Lists nested deeper than this are rendered as text, so that a line such as
-// `- * - * …` cannot exhaust the stack.
-const max_list_depth = 64
+// Lists and quotes nested deeper than this are rendered as text, so that a line
+// such as `- > - > …` cannot exhaust the stack.
+const max_depth = 64
 
 struct ListMarker {
 	ordered bool
@@ -69,7 +69,7 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 		if marker.ordered != first.ordered || is_hr(lines[i].trim_space()) {
 			break
 		}
-		mut open := OpenBlock{}.next(lines[i])
+		mut state := BlockTracker{}.next(lines, i)
 		mut width := marker.width
 		i++
 		begin := i
@@ -87,11 +87,11 @@ fn (mut r Renderer) list(lines []string, start int, first ListMarker) int {
 				if indent < width {
 					width = indent
 				}
-			} else if i > end || !open.text || !is_wrapped_text(lines, i) {
+			} else if i > end || !state.open.text || !is_wrapped_text(lines, i) {
 				break
 			}
-			for gathered in lines[end..i + 1] {
-				open = open.next(gathered)
+			for gathered in end .. i + 1 {
+				state = state.next(lines, gathered)
 			}
 			i++
 			end = i
@@ -186,17 +186,18 @@ fn next_fence(open string, line string) string {
 	return text[..fence_open_len(text)]
 }
 
-// CodeTracker follows the code blocks of a source read line by line.
-struct CodeTracker {
+// BlockTracker follows the list items and the code blocks of a source read line by
+// line.
+struct BlockTracker {
 	open   OpenBlock
 	items  []int // columns a line needs to stay in each open list item
 	inside bool  // the line belongs to a code block, its fences included
 	edge   bool  // the line is a fence
 }
 
-// next returns the state once the line at `i` is read. A code block ends with the
-// list item that holds it, even without a closing fence.
-fn (c CodeTracker) next(lines []string, i int) CodeTracker {
+// next returns the state once the line at `i` is read. A block ends with the list
+// item that holds it, even without a closing fence.
+fn (c BlockTracker) next(lines []string, i int) BlockTracker {
 	line := lines[i]
 	mut open := c.open
 	mut items := c.items.clone()
@@ -221,7 +222,7 @@ fn (c CodeTracker) next(lines []string, i int) CodeTracker {
 		}
 	}
 	is_code := open.fence != ''
-	return CodeTracker{
+	return BlockTracker{
 		open:   open
 		items:  items
 		inside: was_code || is_code
@@ -241,7 +242,7 @@ fn item_indents(line string) []int {
 	mut needed := []int{}
 	mut text := line
 	mut column := 0
-	for _ in 0 .. max_list_depth {
+	for _ in 0 .. max_depth {
 		marker := item_marker(text) or { break }
 		needed << column + marker.indent + 2
 		column += marker.width
@@ -252,7 +253,7 @@ fn item_indents(line string) []int {
 
 fn after_markers(line string) string {
 	mut text := line
-	for _ in 0 .. max_list_depth {
+	for _ in 0 .. max_depth {
 		marker := item_marker(text) or { break }
 		text = marker.text
 	}
@@ -261,9 +262,9 @@ fn after_markers(line string) string {
 
 fn (r &Renderer) list_item(lines []string) ListItem {
 	mut inner := Renderer{
-		opts:       r.opts
-		in_item:    true
-		list_depth: r.list_depth + 1
+		opts:    r.opts
+		in_item: true
+		depth:   r.depth + 1
 	}
 	html := inner.render_lines(lines)
 	return ListItem{

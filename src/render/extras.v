@@ -234,8 +234,12 @@ fn rss_summary(p &content.Page) string {
 	return absolutize_urls(html, p.base_url_abs)
 }
 
+// containers are the elements that can hold paragraphs.
+const containers = ['ul', 'ol', 'dl', 'blockquote', 'div', 'details', 'section', 'article', 'aside',
+	'figure', 'header', 'footer', 'main', 'nav', 'table', 'center']
+
 // summary_html returns the start of a page: up to its second paragraph, or to
-// the end of the lists and quotes that hold it, so that no tag is left open.
+// the end of the containers that hold it, so that none is left open.
 fn summary_html(html string) string {
 	mut paragraphs := 0
 	mut depth := 0
@@ -251,13 +255,13 @@ fn summary_html(html string) string {
 		}
 		tag := html[i + 1..end]
 		i = end
-		if tag in ['ul', 'ol', 'blockquote'] {
+		if tag in containers {
 			depth++
 			continue
 		}
 		if tag == '/p' {
 			paragraphs++
-		} else if tag in ['/ul', '/ol', '/blockquote'] {
+		} else if tag.starts_with('/') && tag[1..] in containers {
 			depth--
 		} else {
 			continue

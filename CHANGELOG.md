@@ -54,9 +54,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of them.
 - The table of contents and `page.plain` now follow code blocks that start on
   the same line as a list marker, or that hold another kind of fence.
-- The summary of a page in the feeds no longer stops inside a list or a
-  quote, and links to addresses with non-ASCII characters are encoded.
+- The summary of a page in the feeds no longer stops inside a list, a quote
+  or an HTML container, and links to addresses with non-ASCII characters are encoded.
 - An indented code fence no longer keeps its own indentation in the code.
+- Quotes and HTML blocks can be indented by one to three spaces, as in
+  CommonMark. Markdown inside such an HTML block is no longer rendered.
 - A paragraph can start with an autolink (`<https://…>`).
 - Verne builds again with current V (0.5.3 a79faa6). V no longer searches
   `modules/` directories, rejects sum types that contain themselves by
