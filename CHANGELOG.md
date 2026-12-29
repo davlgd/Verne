@@ -9,9 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Builds of sites with many code blocks are much faster: one `chroma`
-  process now highlights all the blocks of a language instead of one
-  process per block. The HTML is unchanged.
+- Builds of sites with many code blocks are much faster: the code blocks of
+  all pages are now highlighted with one `chroma` process per language (per
+  500 blocks) instead of one process per block. The `markdownify` filter
+  still starts one process per block. The HTML is unchanged.
+- A NUL character in a Markdown source is now rendered as U+FFFD, as
+  CommonMark requires.
 
 ### Fixed
 

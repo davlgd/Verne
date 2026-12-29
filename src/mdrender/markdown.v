@@ -48,7 +48,8 @@ mut:
 }
 
 fn (mut r Renderer) render(src string) string {
-	lines := src.replace('\r\n', '\n').split('\n')
+	// CommonMark requires replacing NUL, and highlight.Batch marks rely on it.
+	lines := src.replace('\r\n', '\n').replace('\x00', '\uFFFD').split('\n')
 	mut i := 0
 	for i < lines.len {
 		line := lines[i]

@@ -1,6 +1,8 @@
-// Module highlight applies syntax colouring to a code string by piping it
-// through `chroma` (https://github.com/alecthomas/chroma) over stdin/stdout
-// using an argv array — no shell is involved, so neither the binary path
+// Module highlight applies syntax colouring to code with the external `chroma`
+// binary (https://github.com/alecthomas/chroma). `run` pipes one block through
+// stdin/stdout. `Batch`, used for page content, writes the blocks to files in
+// a directory of the site's cache and names those files on the command line.
+// Both use an argv array — no shell is involved, so neither the binary path
 // nor the language tag can be used to inject commands.
 //
 // Resolution order for the chroma binary:
@@ -24,8 +26,9 @@ pub:
 	tab_width  int = 2
 }
 
-// What chroma opens every highlighted block with. Code is HTML-escaped, so it
-// cannot occur inside one.
+// What chroma opens every highlighted block with, unless `no_classes` is set:
+// grouped output cannot be split then, and `Batch.run` goes block by block.
+// Code is HTML-escaped, so it cannot occur inside a block.
 const chroma_pre = '<pre class="chroma">'
 
 pub struct VerifyResult {

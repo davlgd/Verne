@@ -21,10 +21,14 @@ struct Block {
 // length of a command line.
 const max_files_per_run = 500
 
-// A NUL does not occur in Markdown text, so page content never looks like a
-// mark by accident.
+// The Markdown renderer replaces every NUL in its source, so page content
+// cannot forge a mark.
 const mark_open = '\x00code:'
 const mark_close = '\x00'
+
+// An interrupted build cannot remove its files. Later builds do, once the
+// files are too old to belong to a build still running.
+const leftover_age_s = 3600
 
 // add queues a block and returns the mark standing for it until `fill`.
 pub fn (mut b Batch) add(code string, lang string) string {
@@ -36,8 +40,10 @@ pub fn (mut b Batch) add(code string, lang string) string {
 }
 
 // run highlights the queued blocks and returns their HTML in `add` order,
-// identical to what the `run` function gives for each of them.
-pub fn (b &Batch) run(opts Options) []string {
+// identical to what the `run` function gives for each of them. chroma reads the
+// blocks from files in `work_dir`, which must belong to the site.
+pub fn (b &Batch) run(opts Options, work_dir string) []string {
+	remove_leftovers(work_dir)
 	mut html := []string{len: b.blocks.len}
 	mut by_lang := map[string][]int{}
 	for i, block in b.blocks {
@@ -55,7 +61,7 @@ pub fn (b &Batch) run(opts Options) []string {
 				ids.len
 			}
 			chunk := ids[start..end]
-			parts := b.run_files(chunk, lang, opts) or {
+			parts := b.run_files(chunk, lang, opts, work_dir) or {
 				for i in chunk {
 					html[i] = run(b.blocks[i].code, lang, opts) or {
 						fallback(b.blocks[i].code, lang)
@@ -73,14 +79,14 @@ pub fn (b &Batch) run(opts Options) []string {
 
 // run_files writes the blocks `ids` to files and has a single chroma process
 // highlight them all. It fails unless chroma returned one block per file.
-fn (b &Batch) run_files(ids []int, lang string, opts Options) ![]string {
+fn (b &Batch) run_files(ids []int, lang string, opts Options, work_dir string) ![]string {
 	path := resolve()
 	if path == '' {
 		return error('chroma not found')
 	}
-	// mkdir fails on an existing path, so nobody can plant a directory or a
-	// link here first in a shared temp directory.
-	dir := os.join_path(os.temp_dir(), 'verne-chroma-${os.getpid()}-${time.now().unix_nano()}')
+	// A directory per run: two builds of the same site may overlap.
+	os.mkdir_all(work_dir)!
+	dir := os.join_path(work_dir, '${os.getpid()}-${time.now().unix_nano()}')
 	os.mkdir(dir, mode: 0o700)!
 	defer {
 		os.rmdir_all(dir) or {}
@@ -96,6 +102,15 @@ fn (b &Batch) run_files(ids []int, lang string, opts Options) ![]string {
 		return error('chroma exited with code ${code}')
 	}
 	return split_blocks(out, ids.len)!
+}
+
+fn remove_leftovers(work_dir string) {
+	for name in os.ls(work_dir) or { return } {
+		dir := os.join_path(work_dir, name)
+		if time.now().unix() - os.file_last_mod_unix(dir) > leftover_age_s {
+			os.rmdir_all(dir) or {}
+		}
+	}
 }
 
 // split_blocks cuts chroma's output for `count` files back into blocks.
