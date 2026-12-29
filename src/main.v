@@ -156,7 +156,7 @@ trees: a saved edit rebuilds the site and reloads the open page. Pass
 		args:           '[DIR] [flags]'
 		summary:        'remove the build output'
 		about:          'Removes the build output — <DIR>/public, or the directory given to
--o — and, with --all, the HTTP cache under <DIR>/.cache/. Refuses any
+-o — and, with --all, every cache under <DIR>/.cache/. Refuses any
 path that sits outside the project root or that looks like a source tree
 (one holding content/, themes/, .git/ or verne.yaml).'
 		accepts_common: true
