@@ -1742,7 +1742,7 @@ fn watch_loop(opts ServerOptions, cfg config.Config, exe string, live &LiveReloa
 		t_start := time.now()
 		// The listener, the fingerprint's skip path and the directory the
 		// handler reads were bound to the output resolved at startup, so the
-		// swap keeps using it even if verne.yaml now names another one.
+		// swap has to target that one; the build itself only sees staging.
 		rebuild(exe, opts, cfg) or {
 			eprintln('verne: rebuild failed, still serving the last good build: ${err}')
 			continue

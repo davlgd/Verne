@@ -127,8 +127,9 @@ fn test_rebuild_swaps_in_a_good_build_and_keeps_the_last_one_on_failure() {
 		output_dir: os.dir(page)
 	}
 
-	good := fake_verne(root, 'mkdir -p "$3" && printf new > "$3/index.html"')
-	rebuild(good, ServerOptions{}, cfg)!
+	// The build only succeeds when the server's own options reach it.
+	good := fake_verne(root, '[ "$4 $5" = "-r site" ] && mkdir -p "$3" && printf new > "$3/index.html"')
+	rebuild(good, ServerOptions{ dir: 'site' }, cfg)!
 	assert os.read_file(page)! == 'new'
 
 	bad := fake_verne(root, 'echo "verne: template: boom" >&2; exit 1')

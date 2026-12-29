@@ -39,3 +39,12 @@ fn test_ensure_available_when_present() {
 	}
 	ensure_available() or { assert false, 'ensure_available failed: ${err}' }
 }
+
+fn test_exec_argv_feeds_stdin_and_returns_the_output() {
+	$if windows {
+		return
+	}
+	out, code := exec_argv('/bin/cat', [], 'hi')!
+	assert out == 'hi'
+	assert code == 0
+}
