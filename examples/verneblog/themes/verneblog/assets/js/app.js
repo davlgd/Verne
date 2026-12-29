@@ -75,7 +75,7 @@
     for (const row of rows) {
       const tags = (row.dataset.tags || "").toLowerCase().split(",");
       const hay = (row.dataset.q || "").toLowerCase();
-      const matchTag = !activeTag || tags.includes(activeTag);
+      const matchTag = !activeTag || tags.includes(activeTag.toLowerCase());
       const matchQ = !q || hay.includes(q);
       const ok = matchTag && matchQ;
       row.hidden = !ok;

@@ -344,6 +344,7 @@ fn test_undated_posts_leave_stats_and_heatmap_alone() {
 		assert stats.last_post_date.year == 2024
 		assert compute_heatmap(posts).len == 1
 	}
+	assert compute_heatmap([undated, undated, dated])[0].intensity == 1.0
 	assert compute_posts_stats([undated]).uptime_years == 0
 	assert compute_heatmap([undated]).len == 0
 }
@@ -410,5 +411,31 @@ fn test_tag_text() {
 	for value in [yaml.Value(1.1), yaml.Value(true), yaml.Value([yaml.Value('a')])] {
 		tag_text(value) or { continue }
 		assert false, 'accepted ${value}'
+	}
+}
+
+fn test_jsonld_leaves_out_missing_dates() {
+	mut post := &Page{
+		section: 'posts'
+		title:   'T'
+	}
+	assert !build_jsonld(post, &Site{}).contains('"date')
+	post.date = time.new(year: 2026, month: 1, day: 2)
+	post.last_mod = post.date
+	assert build_jsonld(post, &Site{}).contains('"datePublished":"2026-01-02T')
+}
+
+fn test_a_dated_permalink_needs_a_date() {
+	page := &Page{
+		base_filename: 'p'
+		source_path:   'p.md'
+	}
+	assert apply_permalink_pattern('/x/:slug/', page)! == '/x/p/'
+	for pattern in ['/:year/:slug/', '/:month/:slug/', '/:day/:slug/'] {
+		apply_permalink_pattern(pattern, page) or {
+			assert err.msg().contains('p.md'), err.msg()
+			continue
+		}
+		assert false, 'accepted ${pattern}'
 	}
 }

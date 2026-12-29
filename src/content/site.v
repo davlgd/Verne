@@ -103,7 +103,7 @@ pub fn build_site(cfg config.Config) !&Site {
 	site.ensure_home()
 	site.merge_tag_spellings()
 	site.regular_pages = site.pages.filter(!it.is_section && !it.is_home)
-	site.compute_permalinks()
+	site.compute_permalinks()!
 	site.compute_edit_urls()
 	site.build_sections()
 	site.build_taxonomies()!
@@ -402,6 +402,9 @@ fn compute_heatmap(posts []&Page) []HeatmapCell {
 	}
 	mut by_month := map[string]int{}
 	for p in posts {
+		if !p.has_date() {
+			continue
+		}
 		key := '${p.date.year:04d}-${p.date.month:02d}'
 		by_month[key]++
 	}
@@ -538,16 +541,16 @@ fn (mut s Site) walk(dir string, section string, mut batch highlight.Batch) ! {
 	}
 }
 
-fn (mut s Site) compute_permalinks() {
+fn (mut s Site) compute_permalinks() ! {
 	prefix := s.cfg.base_url.trim_right('/')
 	for mut p in s.pages {
-		rel := s.rel_permalink_for(p)
+		rel := s.rel_permalink_for(p)!
 		p.rel_permalink = rel
 		p.permalink = prefix + rel
 	}
 }
 
-fn (s &Site) rel_permalink_for(p &Page) string {
+fn (s &Site) rel_permalink_for(p &Page) !string {
 	if p.section == '' && p.base_filename == '_index' {
 		return '/'
 	}
@@ -556,14 +559,17 @@ fn (s &Site) rel_permalink_for(p &Page) string {
 	}
 	if p.section != '' {
 		if pattern := s.cfg.permalinks[p.section] {
-			return apply_permalink_pattern(pattern, p)
+			return apply_permalink_pattern(pattern, p)!
 		}
 		return '/' + p.section + '/' + p.base_filename + '/'
 	}
 	return '/' + p.base_filename + '/'
 }
 
-fn apply_permalink_pattern(pattern string, p &Page) string {
+fn apply_permalink_pattern(pattern string, p &Page) !string {
+	if !p.has_date() && [':year', ':month', ':day'].any(pattern.contains(it)) {
+		return error('${p.source_path}: the permalink `${pattern}` needs a date, and this page has none')
+	}
 	mut out := pattern
 	out = out.replace(':contentbasename', p.base_filename)
 	out = out.replace(':slug', p.base_filename)

@@ -40,7 +40,7 @@ const rss_template = '<?xml version="1.0" encoding="utf-8" standalone="yes"?>
       <title>{{ it.title }}</title>
       <link>{{ it.link }}</link>
       <pubDate>{{ it.pubdate }}</pubDate>
-      <guid>{{ it.link }}</guid>
+      <guid>{{ it.guid }}</guid>
       <description>{{ it.description }}</description>
     </item>
 {% endfor %}  </channel>
@@ -204,7 +204,9 @@ fn (mut r Renderer) write_one_rss(pages []&content.Page, suppress_desc bool, cha
 		}
 		mut m := map[string]template.Value{}
 		m['title'] = template.Value(p.title)
-		m['link'] = template.Value(p.permalink)
+		m['link'] = template.Value(encode_non_ascii(p.permalink))
+		// Feed readers know an entry by its guid: keep it as it always was.
+		m['guid'] = template.Value(p.permalink)
 		m['pubdate'] = template.Value(format_rfc1123(p.date))
 		desc := if suppress_desc { '' } else { rss_summary(p) }
 		m['description'] = template.Value(desc)
@@ -233,33 +235,35 @@ fn rss_summary(p &content.Page) string {
 }
 
 // summary_html returns the start of a page: up to its second paragraph, or to
-// the end of the list that holds it, so that no tag is left open.
+// the end of the lists and quotes that hold it, so that no tag is left open.
 fn summary_html(html string) string {
 	mut paragraphs := 0
-	mut open_lists := 0
+	mut depth := 0
 	mut i := 0
 	for i < html.len {
 		if html[i] != `<` {
 			i++
 			continue
 		}
-		limit := if i + 5 < html.len { i + 5 } else { html.len }
-		tag := html[i..limit]
-		i++
-		if tag.starts_with('</p>') {
-			paragraphs++
-			i += 3
-		} else if tag in ['</ul>', '</ol>'] {
-			open_lists--
-			i += 4
-		} else {
-			if tag.len > 3 && tag[..3] in ['<ul', '<ol'] && tag[3] in [`>`, ` `] {
-				open_lists++
-			}
+		mut end := i + 1
+		for end < html.len && html[end] !in [` `, `>`, `<`, `\n`] {
+			end++
+		}
+		tag := html[i + 1..end]
+		i = end
+		if tag in ['ul', 'ol', 'blockquote'] {
+			depth++
 			continue
 		}
-		if paragraphs >= 2 && open_lists <= 0 {
-			return html[..i]
+		if tag == '/p' {
+			paragraphs++
+		} else if tag in ['/ul', '/ol', '/blockquote'] {
+			depth--
+		} else {
+			continue
+		}
+		if paragraphs >= 2 && depth <= 0 && i < html.len {
+			return html[..i + 1]
 		}
 	}
 	return html

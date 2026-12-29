@@ -23,7 +23,7 @@
       </div>
       <div class="vbg-featured-body">
         <div class="vbg-tags">
-          {%- for t in featured.params.tags %}<span class="vbg-tag vbg-tag--sm">{{ t }}</span>{% endfor -%}
+          {%- for t in featured.tags %}<span class="vbg-tag vbg-tag--sm">{{ t }}</span>{% endfor -%}
         </div>
         <h2 class="vbg-featured-title">{{ featured.title }}</h2>
         <p class="vbg-featured-excerpt">{{ featured.params.description | default(featured.description) }}</p>

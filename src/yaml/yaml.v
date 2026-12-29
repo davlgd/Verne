@@ -304,7 +304,8 @@ fn scalar(raw string) Value {
 	}
 
 	if i := try_int(s) {
-		return Value(i)
+		// `007` or `+1` would lose what the author wrote.
+		return if i.str() == s { Value(i) } else { Value(s) }
 	}
 	if f := try_float(s) {
 		return Value(f)

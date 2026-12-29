@@ -283,6 +283,12 @@ fn test_lists() {
 		RenderCase{'year in prose', 'since\n2024. Yes', '<p>since\n2024. Yes</p>\n'},
 		RenderCase{'unindented wrapped line', '1. a\nb\n2. c\n3. d', '<ol>\n<li>a\nb</li>\n<li>c</li>\n<li>d</li>\n</ol>\n'},
 		RenderCase{'unindented wrapped line, nested', '- a\n  - b\nc', '<ul>\n<li>a\n<ul>\n<li>b\nc</li>\n</ul>\n</li>\n</ul>\n'},
+		RenderCase{'wrapped line with a pipe', '1. a\n`x | y` b\n2. c', '<ol>\n<li>a\n<code>x | y</code> b</li>\n<li>c</li>\n</ol>\n'},
+		RenderCase{'wrapped line with inline HTML', '1. a\n<kbd>K</kbd> b\n2. c', '<ol>\n<li>a\n<kbd>K</kbd> b</li>\n<li>c</li>\n</ol>\n'},
+		RenderCase{'HTML block right after a list', '- a\n<div>b</div>', '<ul>\n<li>a</li>\n</ul>\n<div>b</div>\n'},
+		RenderCase{'table right after a list', '- a\n| b |\n| --- |', '<ul>\n<li>a</li>\n</ul>\n<table>\n<thead>\n<tr><th>b</th></tr>\n</thead>\n</table>\n'},
+		RenderCase{'text right after a table in an item', '- a\n\n  | b |\n  | --- |\n  | c |\nd', '<ul>\n<li>\n<p>a</p>\n<table>\n<thead>\n<tr><th>b</th></tr>\n</thead>\n<tbody>\n<tr><td>c</td></tr>\n</tbody>\n</table>\n</li>\n</ul>\n<p>d</p>\n'},
+		RenderCase{'text right after HTML in an item', '- a\n\n  <div>\n  b\n  </div>\nc', '<ul>\n<li>\n<p>a</p>\n<div>\nb\n</div>\n</li>\n</ul>\n<p>c</p>\n'},
 		RenderCase{'rule right after a list', '- a\n---\n', '<ul>\n<li>a</li>\n</ul>\n<hr>\n'},
 		RenderCase{'other kind of list', '- a\n2. b', '<ul>\n<li>a</li>\n</ul>\n<ol start="2">\n<li>b</li>\n</ol>\n'},
 		RenderCase{'three levels under a number, 2 spaces', '1. a\n  - b\n    - c', '<ol>\n<li>a\n<ul>\n<li>b\n<ul>\n<li>c</li>\n</ul>\n</li>\n</ul>\n</li>\n</ol>\n'},
@@ -333,4 +339,12 @@ fn test_code_block_indented_less_than_the_item_text() {
 fn test_text_after_an_open_fence_leaves_the_item() {
 	got := render_default('- ```\n  a\nb')
 	assert got.ends_with('</ul>\n<p>b</p>\n'), got
+}
+
+fn test_toc_and_plain_follow_every_code_block() {
+	src := '- ```sh\n  ## comment\n  ```\n\n~~~\n```\n## code\n~~~\n\n## Real *title*\n'
+	toc := table_of_contents(src)
+	assert toc.count('<li>') == 1, toc
+	assert toc.contains('Real'), toc
+	assert plain(src).ends_with('## code Real title'), plain(src)
 }

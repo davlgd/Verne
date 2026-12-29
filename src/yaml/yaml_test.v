@@ -117,3 +117,12 @@ fn test_only_comments() {
 	out := parse('# only\n# comments\n') or { panic(err) }
 	assert out.len == 0
 }
+
+fn test_integers_keep_their_text() {
+	m := parse('a: 42\nb: 007\nc: +1\nd: -3\ne: 0\n')!
+	assert m['a'] or { Value('') } == Value(i64(42))
+	assert m['b'] or { Value('') } == Value('007')
+	assert m['c'] or { Value('') } == Value('+1')
+	assert m['d'] or { Value('') } == Value(i64(-3))
+	assert m['e'] or { Value('') } == Value(i64(0))
+}

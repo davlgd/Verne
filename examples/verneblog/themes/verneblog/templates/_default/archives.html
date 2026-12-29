@@ -35,7 +35,7 @@
       <div class="vbg-archive-body">
         <a class="vbg-archive-title" href="{{ p.relpermalink }}">{{ p.title }}</a>
         <div class="vbg-tags">
-          {%- for t in p.params.tags %}<span class="vbg-tag vbg-tag--sm">{{ t }}</span>{% endfor -%}
+          {%- for t in p.tags %}<span class="vbg-tag vbg-tag--sm">{{ t }}</span>{% endfor -%}
         </div>
       </div>
       <span class="vbg-archive-time">{{ p.params.read_time | default(p.reading_time) }} min</span>

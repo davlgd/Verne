@@ -666,8 +666,10 @@ fn jsonld_post(p &Page, s &Site) string {
 	o['@type'] = template.Value('BlogPosting')
 	o['headline'] = template.Value(p.title)
 	o['description'] = template.Value(p.description)
-	o['datePublished'] = template.Value(rfc3339_no_ms(p.date))
-	o['dateModified'] = template.Value(rfc3339_no_ms(p.last_mod))
+	if p.has_date() {
+		o['datePublished'] = template.Value(rfc3339_no_ms(p.date))
+		o['dateModified'] = template.Value(rfc3339_no_ms(p.last_mod))
+	}
 	o['author'] = template.Value(jsonld_author_object(s))
 	o['publisher'] = template.Value(jsonld_publisher_object(s))
 	o['url'] = template.Value(p.permalink)
