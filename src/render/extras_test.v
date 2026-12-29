@@ -46,8 +46,8 @@ fn test_summary_html_never_cuts_a_raw_container() {
 }
 
 fn test_summary_html_reads_tags_as_browsers_do() {
-	for whole in ['</div>\n<div>\n<p>a</p>\n<p>b</p>\n</div>',
-		'<div\tclass="x">\n<p>a</p>\n<p>b</p>\n</div>'] {
+	for whole in ['<div>\n<p>a</p>\n<p>b</p>\n</div >', '<p>a</p>\n<p>b</p\n>',
+		'</div>\n<div>\n<p>a</p>\n<p>b</p>\n</div>', '<div\tclass="x">\n<p>a</p>\n<p>b</p>\n</div>'] {
 		assert summary_html('${whole}\n<p>c</p>\n') == whole
 	}
 }
