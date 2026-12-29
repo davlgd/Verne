@@ -106,6 +106,7 @@ fn test_batch_retries_one_by_one_when_a_grouped_run_fails() {
 	html := batch.run(Options{}, site_root)
 	assert html.map(it.contains('class="chroma"')) == [true, true]
 	assert html[0].contains('one') && html[1].contains('two')
+	assert os.ls(test_work_dir)! == [], 'a failed run must remove its files'
 }
 
 // aged_dir creates a directory holding one file, old enough to be a leftover.

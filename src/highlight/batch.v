@@ -99,6 +99,11 @@ fn (b &Batch) run_files(ids []int, lang string, opts Options, work_dir string) !
 	for i in ids {
 		file := os.join_path(dir, i.str())
 		os.write_file(file, b.blocks[i].code)!
+		// A full disk may only show when the file is closed, and chroma would
+		// highlight the shortened file without complaint.
+		if os.file_size(file) != u64(b.blocks[i].code.len) {
+			return error('incomplete write to ${file}')
+		}
 		args << file
 	}
 	out, code := exec_argv(path, args, '')!
