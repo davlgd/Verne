@@ -351,12 +351,12 @@ fn (mut r Renderer) write_taxonomy_pages(site_obj template.Object) ! {
 
 fn (r &Renderer) synth_page(section string, name string) &content.Page {
 	return &content.Page{
-		title: section
-		section: section
+		title:         section
+		section:       section
 		base_filename: name
-		is_section: true
+		is_section:    true
 		rel_permalink: '/' + section + '/'
-		permalink: r.cfg.base_url.trim_right('/') + '/' + section + '/'
+		permalink:     r.cfg.base_url.trim_right('/') + '/' + section + '/'
 	}
 }
 
@@ -365,13 +365,13 @@ fn (r &Renderer) synth_term_page(term string, pages []&content.Page) &content.Pa
 	mut params := map[string]yaml.Value{}
 	params['term'] = yaml.Value(term)
 	return &content.Page{
-		title: term_title(term)
-		section: 'tags'
+		title:         term_title(term)
+		section:       'tags'
 		base_filename: slug
-		is_section: true
+		is_section:    true
 		rel_permalink: '/tags/' + slug + '/'
-		permalink: r.cfg.base_url.trim_right('/') + '/tags/' + slug + '/'
-		pages_in: pages.clone()
-		params: params
+		permalink:     r.cfg.base_url.trim_right('/') + '/tags/' + slug + '/'
+		pages_in:      pages.clone()
+		params:        params
 	}
 }

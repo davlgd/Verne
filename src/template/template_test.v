@@ -137,7 +137,7 @@ fn test_field_access_on_object() {
 	}
 	mut ctx := map[string]Value{}
 	ctx['page'] = Value(Object{
-		name: 'page'
+		name:   'page'
 		getter: getter
 	})
 	assert render('{{ page.title }}', ctx) == 'My Page'

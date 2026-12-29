@@ -14,7 +14,7 @@ a missing doc — it actively misleads the reader.
 The work is **cross-referencing**, not editing for style. Treat every
 factual sentence as a claim that must trace back to:
 
-- a V symbol or constant in `src/modules/<x>/`,
+- a V symbol or constant in `src/<x>/`,
 - a runtime behaviour observable from a fresh `verne build` / `verne server`,
 - or an explicit unit test in a `*_test.v` file.
 
@@ -31,7 +31,7 @@ If a claim does not trace back cleanly, it is a finding.
      `exit(1)`), `2` CLI usage error (`exit(2)` paths in `main`).
 
 2. **Configuration claims (reference/configuration.md)**
-   - Every key parsed in `src/modules/config/config.v` has a row in the doc
+   - Every key parsed in `src/config/config.v` has a row in the doc
      and vice versa. Catch reserved-but-unused keys (`markup`, `outputs`,
      `security`) — they must be flagged as such, not described as
      "uncommon, see source".
@@ -46,8 +46,8 @@ If a claim does not trace back cleanly, it is a finding.
 
 3. **Template claims (reference/templates.md)**
    - The filter table matches `register_builtins()` in
-     `src/modules/template/filters.v` plus the override registrations in
-     `src/modules/render/render.v` (`relurl`, `absurl`, `markdownify`).
+     `src/template/filters.v` plus the override registrations in
+     `src/render/render.v` (`relurl`, `absurl`, `markdownify`).
      Filter count and signatures must match.
    - The test list (`is defined`, `is none`, `is empty`, `is string`, `is
      number`, `is list`, `is map`) matches `eval_is()` in `eval.v`.
@@ -109,5 +109,5 @@ For each modified docs page:
    `_index.md` for stale cross-links.
 
 Cite finding location as `docs/content/<path>.md:line — claim "X" but
-src/modules/<m>/<f>.v:line shows Y`. End with `LGTM` / `nits only` /
+src/<m>/<f>.v:line shows Y`. End with `LGTM` / `nits only` /
 `changes requested` and the count of factual mismatches found.

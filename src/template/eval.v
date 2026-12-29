@@ -13,7 +13,7 @@ pub mut:
 // new_scope creates a root scope seeded with the given variables.
 pub fn new_scope(vars map[string]Value) &Scope {
 	return &Scope{
-		vars: vars.clone()
+		vars:   vars.clone()
 		parent: unsafe { nil }
 	}
 }
@@ -30,7 +30,7 @@ fn (s &Scope) lookup(name string) ?Value {
 
 fn child_scope(parent &Scope) &Scope {
 	return &Scope{
-		vars: map[string]Value{}
+		vars:   map[string]Value{}
 		parent: unsafe { parent }
 	}
 }
@@ -185,14 +185,14 @@ fn (mut e Engine) eval_expr(ex Expr, scope &Scope) !Value {
 			}
 		}
 		FieldAccess {
-			base := e.eval_expr(ex.base, scope)!
+			base := e.eval_expr(*ex.base, scope)!
 			return access_field(base, ex.field) or {
 				return error('field "${ex.field}" not found on ${type_name(base)}')
 			}
 		}
 		IndexAccess {
-			base := e.eval_expr(ex.base, scope)!
-			idx := e.eval_expr(ex.idx, scope)!
+			base := e.eval_expr(*ex.base, scope)!
+			idx := e.eval_expr(*ex.idx, scope)!
 			return access_index(base, idx)!
 		}
 		FuncCall {
@@ -203,7 +203,7 @@ fn (mut e Engine) eval_expr(ex Expr, scope &Scope) !Value {
 			return e.call_filter_or_func(ex.name, args, none_value, false)
 		}
 		FilterCall {
-			base := e.eval_expr(ex.base, scope)!
+			base := e.eval_expr(*ex.base, scope)!
 			mut args := []Value{cap: ex.args.len}
 			for a in ex.args {
 				args << e.eval_expr(a, scope)!
@@ -211,28 +211,28 @@ fn (mut e Engine) eval_expr(ex Expr, scope &Scope) !Value {
 			return e.call_filter_or_func(ex.name, args, base, true)
 		}
 		Compare {
-			l := e.eval_expr(ex.left, scope)!
-			r := e.eval_expr(ex.right, scope)!
+			l := e.eval_expr(*ex.left, scope)!
+			r := e.eval_expr(*ex.right, scope)!
 			return Value(do_compare(l, r, ex.op))
 		}
 		LogicAnd {
-			l := e.eval_expr(ex.left, scope)!
+			l := e.eval_expr(*ex.left, scope)!
 			if !truthy(l) {
 				return Value(false)
 			}
-			r := e.eval_expr(ex.right, scope)!
+			r := e.eval_expr(*ex.right, scope)!
 			return Value(truthy(r))
 		}
 		LogicOr {
-			l := e.eval_expr(ex.left, scope)!
+			l := e.eval_expr(*ex.left, scope)!
 			if truthy(l) {
 				return Value(true)
 			}
-			r := e.eval_expr(ex.right, scope)!
+			r := e.eval_expr(*ex.right, scope)!
 			return Value(truthy(r))
 		}
 		LogicNot {
-			v := e.eval_expr(ex.inner, scope)!
+			v := e.eval_expr(*ex.inner, scope)!
 			return Value(!truthy(v))
 		}
 		IsTest {
@@ -241,8 +241,8 @@ fn (mut e Engine) eval_expr(ex Expr, scope &Scope) !Value {
 			return Value(final)
 		}
 		InTest {
-			needle := e.eval_expr(ex.value, scope)!
-			haystack := e.eval_expr(ex.list, scope)!
+			needle := e.eval_expr(*ex.value, scope)!
+			haystack := e.eval_expr(*ex.list, scope)!
 			match haystack {
 				[]Value {
 					for el in haystack {
@@ -274,31 +274,31 @@ fn (mut e Engine) eval_is(ex IsTest, scope &Scope) !bool {
 				_ := scope.lookup(ex.value.name) or { return false }
 				return true
 			}
-			v := e.eval_expr(ex.value, scope) or { return false }
+			v := e.eval_expr(*ex.value, scope) or { return false }
 			return v !is NoneValue
 		}
 		'none' {
-			v := e.eval_expr(ex.value, scope) or { return true }
+			v := e.eval_expr(*ex.value, scope) or { return true }
 			return v is NoneValue
 		}
 		'empty' {
-			v := e.eval_expr(ex.value, scope)!
+			v := e.eval_expr(*ex.value, scope)!
 			return is_empty(v)
 		}
 		'string' {
-			v := e.eval_expr(ex.value, scope)!
+			v := e.eval_expr(*ex.value, scope)!
 			return v is string || v is SafeString
 		}
 		'number' {
-			v := e.eval_expr(ex.value, scope)!
+			v := e.eval_expr(*ex.value, scope)!
 			return v is i64
 		}
 		'list' {
-			v := e.eval_expr(ex.value, scope)!
+			v := e.eval_expr(*ex.value, scope)!
 			return v is []Value
 		}
 		'map' {
-			v := e.eval_expr(ex.value, scope)!
+			v := e.eval_expr(*ex.value, scope)!
 			return v is map[string]Value
 		}
 		else {
@@ -442,7 +442,7 @@ fn loop_object(i int, total int) Object {
 	captured_i := i64(i)
 	captured_total := i64(total)
 	return Object{
-		name: 'loop'
+		name:   'loop'
 		getter: fn [captured_i, captured_total] (field string) ?Value {
 			match field {
 				'index' {
@@ -469,6 +469,7 @@ fn loop_object(i int, total int) Object {
 				else {
 					return none
 				}
-			}}
+			}
+		}
 	}
 }

@@ -224,8 +224,8 @@ pub fn table_of_contents(src string) string {
 			body := t.trim_left('#').trim_left(' \t').trim_right(' #\t')
 			headings << Heading{
 				level: 2
-				text: plain_inline(body)
-				slug: slugify_heading(body)
+				text:  plain_inline(body)
+				slug:  slugify_heading(body)
 			}
 		}
 		i++
@@ -498,8 +498,10 @@ fn (mut r Renderer) list(lines []string, start int, ordered bool) int {
 			}
 			next := lines[i + 1]
 			if !(if ordered {
-				is_ol_marker(next)} else {
-				is_ul_marker(next)}) && !next.starts_with('  ') && !next.starts_with('\t') {
+				is_ol_marker(next)
+			} else {
+				is_ul_marker(next)
+			}) && !next.starts_with('  ') && !next.starts_with('\t') {
 				i++
 				break
 			}
@@ -929,7 +931,7 @@ fn find_code_close(s string, start int) int {
 		count++
 		i++
 	}
-	for j := i; j < s.len;  {
+	for j := i; j < s.len; {
 		if s[j] != `\`` {
 			j++
 			continue
