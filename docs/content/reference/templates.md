@@ -111,7 +111,7 @@ return a new value.
 | `truncate(n)`         | Cut to `n` chars, append `…` if cut.                         |
 | `default(x)`          | If value is `none`/empty, return `x`.                        |
 | `length`              | Length of string, list or map.                               |
-| `slugify`             | Convert to URL-safe slug.                                    |
+| `slugify`             | Convert to a URL segment, the same as in `/tags/<slug>/`: `Été` → `ete`, `C++` → `cplusplus`, `node.js` → `nodejs`. |
 | `urlencode`           | Percent-encode for use in a URL component.                   |
 | `relurl`              | Normalise to a site-root-relative path (`/foo`); leaves absolute http(s) URLs untouched. |
 | `absurl`              | Prefix a path with the configured `baseURL`; leaves absolute http(s) URLs untouched.     |
@@ -168,7 +168,8 @@ page.content            safe HTML (rendered Markdown body)
 page.plain              string (Markdown stripped)
 page.word_count         int
 page.reading_time       int
-page.tags               []string
+page.tags               []string (one spelling per tag across the site;
+                                `page.params.tags` keeps the original)
 page.params             map (custom frontmatter)
 page.is_home            bool
 page.is_section         bool

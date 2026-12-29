@@ -21,3 +21,8 @@ fn test_summary_html_is_linear() {
 	assert summary_html('<p>a</p>\n${list}\n<p>e</p>\n') == '<p>a</p>\n${list}'
 	assert watch.elapsed().seconds() < 5
 }
+
+fn test_encode_non_ascii() {
+	assert encode_non_ascii('https://a.b/tags/日/?q=1') == 'https://a.b/tags/%E6%97%A5/?q=1'
+	assert encode_non_ascii('https://a.b/c d/') == 'https://a.b/c d/'
+}

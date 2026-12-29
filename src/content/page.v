@@ -79,7 +79,10 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 			'tags' {
 				if list := v.as_list() {
 					for el in list {
-						p.tags << el.str_or('')
+						tag := tag_text(el) or { return error('${abs_path}: ${err}') }
+						if tag != '' {
+							p.tags << tag
+						}
 					}
 				}
 			}
@@ -131,6 +134,14 @@ fn page_date(meta map[string]yaml.Value, keys []string) !time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+fn tag_text(v yaml.Value) !string {
+	if v is bool || v is f64 {
+		// The text the author wrote is lost: `1.10` reads as 1.1, `on` as true.
+		return error('tag `${scalar_text(v) or { '' }}` reads as a number or a boolean: put it in quotes')
+	}
+	return scalar_text(v) or { return error('a tag must be a text, not a list or a map') }
 }
 
 fn scalar_text(v yaml.Value) ?string {
