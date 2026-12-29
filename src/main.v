@@ -1605,7 +1605,8 @@ fn cmd_server(args []string) ! {
 		println('Watching for changes — saved edits rebuild and reload the page')
 	}
 	if open_browser {
-		open_url(url)
+		// Some openers only return once the browser is closed.
+		spawn open_url(url)
 	}
 	mut server := &http.Server{
 		addr:                 addr
