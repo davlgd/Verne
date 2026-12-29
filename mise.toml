@@ -28,8 +28,8 @@ description = "Run all module tests"
 run = "v test src/"
 
 [tasks.prepare]
-description = "Format, test, and vet — full pre-commit / CI gate"
-depends = ["fmt", "test", "vet"]
+description = "Format, test, vet, and build for production — full pre-commit / CI gate"
+depends = ["fmt", "test", "vet", "prod"]
 
 # Documentation site
 # ------------------------------------------------------------------
