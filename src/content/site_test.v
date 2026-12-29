@@ -288,10 +288,10 @@ fn test_build_site_replaces_nul_everywhere() {
 		os.rmdir_all(root) or {}
 	}
 	os.mkdir_all(os.join_path(root, 'content'))!
-	os.write_file(os.join_path(root, 'content', 'a.md'), '---\ntitle: nul\n---\n\n## x\x00y\n\ntext \x00 end\n')!
+	os.write_file(os.join_path(root, 'content', 'a.md'), '---\ntitle: n\x00ul\n---\n\n## x\x00y\n\ntext \x00 end\n')!
 	site := build_site(config.Config{ root: root })!
-	page := site.pages.filter(it.title == 'nul')[0]
-	for s in [page.body_md, page.body_html, page.toc, page.plain] {
+	page := site.pages.filter(it.base_filename == 'a')[0]
+	for s in [page.title, page.body_md, page.body_html, page.toc, page.plain] {
 		assert !s.contains('\x00')
 		assert s.contains('\uFFFD')
 	}
