@@ -408,8 +408,11 @@ fn test_distinct_tags_never_share_an_address() {
 
 fn test_tags_with_another_accent_encoding_get_a_clear_error() {
 	for composed, decomposed in {
-		'Été':  'E\u0301te\u0301'
-		'Йога': 'И\u0306ога'
+		'Été':      'E\u0301te\u0301'
+		'Йога':     'И\u0306ога'
+		'が':       'か\u3099'
+		'한':       '\u1112\u1161\u11ab'
+		'Qualité+': 'Qualite\u0301+'
 	} {
 		mut site := tagged_site([composed], [decomposed])
 		site.build_taxonomies() or {

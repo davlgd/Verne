@@ -202,13 +202,12 @@ pub fn table_of_contents(src string) string {
 	mut i := 0
 	mut code := BlockTracker{}
 	for i < lines.len {
-		l := lines[i]
-		t := l.trim_left(' ')
 		code = code.next(lines, i)
 		if code.inside || code.open.html {
 			i++
 			continue
 		}
+		t := strip_margin(code.text)
 		if t.starts_with('## ') {
 			body := t.trim_left('#').trim_left(' \t').trim_right(' #\t')
 			headings << Heading{
@@ -1160,7 +1159,8 @@ pub fn plain(src string) string {
 			}
 			continue
 		}
-		mut t := line.trim_left(' \t').trim_left('#').trim_left(' >\t-*+').trim_space()
+		source := if atx_level(code.text) != none { code.text } else { line }
+		mut t := source.trim_left(' \t').trim_left('#').trim_left(' >\t-*+').trim_space()
 		// strip inline code
 		for t.contains('`') {
 			a := t.index('`') or { break }

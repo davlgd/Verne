@@ -206,8 +206,9 @@ struct OpenItem {
 struct BlockTracker {
 	open   OpenBlock
 	items  []OpenItem
-	inside bool // the line belongs to a code block, its fences included
-	edge   bool // the line is a fence
+	inside bool   // the line belongs to a code block, its fences included
+	edge   bool   // the line is a fence
+	text   string // the line without the indentation and the markers of its items
 }
 
 // next returns the state once the line at `i` is read. A block ends with the list
@@ -227,8 +228,10 @@ fn (c BlockTracker) next(lines []string, i int) BlockTracker {
 	was_code := open.fence != ''
 	column := if items.len > 0 { items.last().text } else { 0 }
 	line = dedent(line, column)
+	mut text := line
 	if !was_code && !open.goes_on_with(line) {
 		items << started_items(line, column)
+		text = after_markers(line)
 	}
 	open = open.next(line)
 	is_code := open.fence != ''
@@ -237,6 +240,7 @@ fn (c BlockTracker) next(lines []string, i int) BlockTracker {
 		items:  items
 		inside: was_code || is_code
 		edge:   was_code != is_code
+		text:   text
 	}
 }
 

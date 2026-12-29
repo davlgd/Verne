@@ -29,6 +29,8 @@ fn test_summary_html_is_linear() {
 fn test_encode_non_ascii() {
 	assert encode_non_ascii('https://a.b/tags/日/?q=1') == 'https://a.b/tags/%E6%97%A5/?q=1'
 	assert encode_non_ascii('https://a.b/c d/') == 'https://a.b/c d/'
+	assert encode_non_ascii('https://café.fr/é') == 'https://café.fr/%C3%A9'
+	assert encode_non_ascii('https://café.fr') == 'https://café.fr'
 }
 
 fn test_summary_html_never_cuts_a_quote() {
@@ -37,7 +39,7 @@ fn test_summary_html_never_cuts_a_quote() {
 }
 
 fn test_summary_html_never_cuts_a_raw_container() {
-	for tag in ['div', 'details', 'section'] {
+	for tag in ['div', 'details', 'section', 'form', 'DIV'] {
 		whole := '<${tag} class="x">\n<p>a</p>\n<p>b</p>\n</${tag}>'
 		assert summary_html('${whole}\n<p>c</p>\n') == whole
 	}
@@ -120,6 +122,7 @@ fn test_tag_links_pages_feeds_and_sitemap_agree() {
 		assert text.contains('https://example.com/caf%C3%A9/'), path
 		assert !text.contains('example.com/café/'), path
 	}
+	assert read('tags/index.xml').contains('<guid>https://example.com/café/tags/blog/</guid>')
 
 	write_site(root, {
 		'bad': 'date: 02/01/2026\n'

@@ -30,7 +30,7 @@ pub fn slugify(s string) string {
 	return out.str()
 }
 
-// compositions lists Cyrillic and Greek letters after the letter and the accent
+// compositions lists Cyrillic, Greek and Japanese letters after the letter and the accent
 // they can also be written with. Latin letters are not here: they lose their accent.
 const compositions = [
 	['\u0300', 'еѐиѝ'],
@@ -38,17 +38,26 @@ const compositions = [
 	['\u0304', 'иӣуӯ'],
 	['\u0306', 'ийуўжӂ'],
 	['\u0308', 'еёіїаӓжӝзӟиӥоӧуӱчӵыӹэӭιϊυϋ'],
+	['\u3099',
+		'うゔかがきぎくぐけげこごさざしじすずせぜそぞただちぢつづてでとどはばひびふぶへべほぼゝゞウヴカガキギクグケゲコゴサザシジスズセゼソゾタダチヂツヅテデトドハバヒビフブヘベホボワヷヰヸヱヹヲヺヽヾ'],
+	['\u309a', 'はぱひぴふぷへぺほぽハパヒピフプヘペホポ'],
 ]
 
-// compose joins the accents that are characters of their own to the letter before
-// them, so that both ways to write `й` lead to the same address.
+// is_decomposed reports whether a letter of `s` is written with several
+// characters, as some editors and file systems do: `e` then U+0301 for `é`.
+pub fn is_decomposed(s string) bool {
+	return s.runes().any(is_combining_accent(it) || is_korean_part(it))
+}
+
+// compose joins the characters that make a single letter, so that both ways to
+// write `й`, `が` or `한` lead to the same address.
 fn compose(runes []rune) []rune {
-	if !runes.any(is_combining_accent(it)) {
+	if !runes.any(is_combining_accent(it) || is_korean_part(it)) {
 		return runes
 	}
 	mut out := []rune{cap: runes.len}
 	for r in runes {
-		if is_combining_accent(r) && out.len > 0 {
+		if out.len > 0 {
 			if composed := composition(out.last(), r) {
 				out[out.len - 1] = composed
 				continue
@@ -60,6 +69,12 @@ fn compose(runes []rune) []rune {
 }
 
 fn composition(letter rune, accent rune) ?rune {
+	if is_korean_part(accent) {
+		return korean_syllable(letter, accent)
+	}
+	if !is_combining_accent(accent) {
+		return none
+	}
 	for entry in compositions {
 		if entry[0].runes()[0] != accent {
 			continue
@@ -74,10 +89,28 @@ fn composition(letter rune, accent rune) ?rune {
 	return none
 }
 
-// is_combining_accent reports whether `r` is an accent added to the letter before
-// it, as some editors write them: `e` then U+0301 rather than `é`.
-pub fn is_combining_accent(r rune) bool {
-	return r >= 0x300 && r <= 0x36f
+fn is_combining_accent(r rune) bool {
+	return (r >= 0x300 && r <= 0x36f) || r in [rune(0x3099), 0x309a]
+}
+
+fn is_korean_part(r rune) bool {
+	return r >= 0x1100 && r <= 0x11ff
+}
+
+// korean_syllable applies the formula of the Unicode standard: a syllable is a
+// first consonant (19 of them), a vowel (21) and maybe a last consonant (27).
+fn korean_syllable(before rune, part rune) ?rune {
+	first := int(before) - 0x1100
+	vowel := int(part) - 0x1161
+	if first >= 0 && first < 19 && vowel >= 0 && vowel < 21 {
+		return rune(0xac00 + (first * 21 + vowel) * 28)
+	}
+	syllable := int(before) - 0xac00
+	last := int(part) - 0x11a7
+	if syllable >= 0 && syllable < 19 * 21 * 28 && syllable % 28 == 0 && last > 0 && last < 28 {
+		return rune(int(before) + last)
+	}
+	return none
 }
 
 fn slug_part(runes []rune, i int, r rune) string {
@@ -101,7 +134,7 @@ fn slug_part(runes []rune, i int, r rune) string {
 // `C++` or `C# 12`, rather than to `a+b` or `#1`.
 fn ends_a_name(runes []rune, i int) bool {
 	mut before := i
-	for before > 0 && runes[before - 1] in [`+`, `#`] {
+	for before > 0 && (runes[before - 1] in [`+`, `#`] || is_combining_accent(runes[before - 1])) {
 		before--
 	}
 	mut after := i
