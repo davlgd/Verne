@@ -53,4 +53,6 @@ Drop a section-specific layout when you need one section to look different
 Anything inside `themes/vernedocs/static/` is copied verbatim to the build
 output. Put images, fonts, downloadable assets there — they're served
 under their relative path (e.g. `static/images/diagram.svg` →
-`/images/diagram.svg`).
+`/images/diagram.svg`). The `static/` directory at the root of the site
+works the same way, and its files replace those of the theme that have the
+same path: a site can have its own `favicon.svg` without editing the theme.

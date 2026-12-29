@@ -234,6 +234,7 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 	if v := doc['summary'] {
 		list := v.as_list() or { return error('config: `summary` must be a list (${path})') }
 		cfg.summary = parse_summary(list, 0) or { return error('config: ${err} (${path})') }
+		cfg.warnings << summary_warnings(list, file)
 		number_summary(mut cfg.summary, '')
 	}
 	if v := doc['edit_url'] {
@@ -288,9 +289,16 @@ fn closest_key(key string) ?string {
 		return s.to_lower().replace_each(['_', '', '-', ''])
 	}
 	for known in known_keys {
-		// A single difference, or two in a long name, is a typo. Between short
-		// names, two differences make another word: `parts` is not `params`.
-		allowed := if known.len < 8 { 1 } else { 2 }
+		// A single difference, or a few in a long name, is a typo: `taxonomy` is three
+		// away from `taxonomies`. Between short names, two differences make another
+		// word: `parts` is not `params`.
+		allowed := if known.len < 8 {
+			1
+		} else if known.len < 10 {
+			2
+		} else {
+			3
+		}
 		if strings.levenshtein_distance(plain(key), plain(known)) <= allowed
 			|| (key.len > 5 && plain(known).starts_with(plain(key))) {
 			return known
@@ -379,6 +387,22 @@ fn parse_summary(list []yaml.Value, depth int) ![]SummaryEntry {
 			continue
 		}
 		out << entry
+	}
+	return out
+}
+
+// summary_warnings reports the unknown keys of the entries. It comes after
+// parse_summary, which bounds their depth.
+fn summary_warnings(list []yaml.Value, file string) []string {
+	mut out := []string{}
+	for item in list {
+		m := item.as_map() or { continue }
+		for key in m.keys().filter(it !in ['title', 'url', 'children', 'header']) {
+			out << '${file}: unknown key `${key}` in `summary`, only `title`, `url`, `children` and `header` are used'
+		}
+		if children := (m['children'] or { continue }).as_list() {
+			out << summary_warnings(children, file)
+		}
 	}
 	return out
 }

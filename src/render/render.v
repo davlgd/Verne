@@ -352,9 +352,10 @@ pub fn ensure_safe_to_wipe(output_dir string, root string) ! {
 }
 
 fn (r &Renderer) copy_static() ! {
+	// The files of the site come last, to replace those of its theme.
 	candidates := [
-		os.join_path(r.cfg.root, 'static'),
 		os.join_path(r.theme_root, 'static'),
+		os.join_path(r.cfg.root, 'static'),
 	]
 	for src_dir in candidates {
 		if !os.exists(src_dir) {
@@ -368,10 +369,16 @@ fn copy_dir(src string, dst string) ! {
 	for entry in os.ls(src)! {
 		s := os.join_path(src, entry)
 		d := os.join_path(dst, entry)
+		if os.exists(d) && os.is_dir(d) != os.is_dir(s) {
+			kind := if os.is_dir(d) { 'directory' } else { 'file' }
+			return error('render: cannot copy `${s}`: the output already has a ${kind} named `${entry}` there')
+		}
 		if os.is_dir(s) {
 			os.mkdir_all(d)!
 			copy_dir(s, d)!
 		} else {
+			// A copy keeps the mode of its source, which may be read-only.
+			os.rm(d) or {}
 			os.cp(s, d)!
 		}
 	}

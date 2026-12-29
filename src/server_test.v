@@ -1,5 +1,6 @@
 module main
 
+import net.http
 import os
 import config
 import highlight
@@ -109,6 +110,42 @@ fn test_build_args_repeat_the_server_command_line() {
 		'-c',
 		'a.yaml',
 	]
+}
+
+fn test_unknown_address_gets_the_404_page_of_the_site() {
+	root := os.join_path(os.temp_dir(), 'verne-404-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.mkdir_all(os.join_path(root, 'empty'))!
+	os.write_file(os.join_path(root, 'index.html'), '<body>home</body>')!
+	for live in [&LiveReload(unsafe { nil }), &LiveReload{}] {
+		watching := live != unsafe { nil }
+		handler := FileHandler{
+			root: root
+			live: live
+		}
+		get := fn [handler] (url string) http.Response {
+			return handler.handle(http.Request{ url: url })
+		}
+		for url in ['/nope', '/nope/?q=1', '/empty/', '/nope.css'] {
+			os.rm(os.join_path(root, '404.html')) or {}
+			plain := get(url)
+			assert plain.status_code == 404 && plain.body == '404 not found', url
+			os.mkdir(os.join_path(root, '404.html'))!
+			assert get(url).body == '404 not found', url
+			os.rmdir(os.join_path(root, '404.html'))!
+
+			os.write_file(os.join_path(root, '404.html'), '<body>lost</body>')!
+			page := get(url)
+			assert page.status_code == 404, url
+			assert page.body.starts_with('<body>lost'), url
+			assert page.body.contains('data-verne-livereload') == watching, url
+			assert page.header.get(.content_type)? == 'text/html; charset=utf-8', url
+		}
+		home := get('/')
+		assert home.status_code == 200 && home.body.starts_with('<body>home')
+	}
 }
 
 fn test_options_reach_the_build() {

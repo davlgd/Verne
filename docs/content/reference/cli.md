@@ -72,6 +72,9 @@ sources and rebuilds on save — see [below](#watch-and-live-reload).
 - **`--open`** — open the served URL in the default browser
 - **`--no-watch`** — serve the build as-is: no rebuild, no live reload
 
+An unknown address gets the `404.html` page of the site, when its theme has
+one.
+
 ### Watch and live reload
 
 Unless `--no-watch` is given, the server polls `verne.yaml` and the
