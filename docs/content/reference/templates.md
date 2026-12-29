@@ -127,15 +127,15 @@ return a new value.
 
 ### Tests (used after `is`)
 
-| Test       | True when                            |
-| ---------- | ------------------------------------ |
-| `defined`  | The variable exists in the context.  |
-| `none`     | The value is `none`.                 |
-| `empty`    | String "", empty list, or empty map. |
-| `string`   | Value is a string.                   |
-| `number`   | Value is an int or float.            |
-| `list`     | Value is a list.                     |
-| `map`      | Value is a map.                      |
+| Test      | True when                                                                             |
+| --------- | ------------------------------------------------------------------------------------- |
+| `defined` | The variable exists in the context, even as `none`; a field exists and is not `none`. |
+| `none`    | The value is `none`, or cannot be resolved.                                           |
+| `empty`   | String "", empty list, empty map, or `none`.                                          |
+| `string`  | Value is a string.                                                                    |
+| `number`  | Value is an integer.                                                                  |
+| `list`    | Value is a list.                                                                      |
+| `map`     | Value is a map.                                                                       |
 
 ### What's deliberately missing
 
