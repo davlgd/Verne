@@ -80,9 +80,10 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 				if list := v.as_list() {
 					for el in list {
 						tag := tag_text(el) or { return error('${abs_path}: ${err}') }
-						if tag != '' {
-							p.tags << tag
+						if tag == '' {
+							return error('${abs_path}: a tag is empty: remove it, or put it in quotes if it is a text such as "null" or "#1"')
 						}
+						p.tags << tag
 					}
 				}
 			}

@@ -383,6 +383,7 @@ fn try_int(s string) ?i64 {
 fn try_float(s string) ?f64 {
 	mut seen_dot := false
 	mut seen_e := false
+	mut digits := 0 // in the part being read: before or after the exponent
 	mut i := 0
 	if s == '' {
 		return none
@@ -396,14 +397,16 @@ fn try_float(s string) ?f64 {
 	for ; i < s.len; i++ {
 		c := s[i]
 		if c >= `0` && c <= `9` {
+			digits++
 			continue
 		}
 		if c == `.` && !seen_dot && !seen_e {
 			seen_dot = true
 			continue
 		}
-		if (c == `e` || c == `E`) && !seen_e {
+		if (c == `e` || c == `E`) && !seen_e && digits > 0 {
 			seen_e = true
+			digits = 0
 			if i + 1 < s.len && (s[i + 1] == `+` || s[i + 1] == `-`) {
 				i++
 			}
@@ -411,7 +414,7 @@ fn try_float(s string) ?f64 {
 		}
 		return none
 	}
-	if !seen_dot && !seen_e {
+	if digits == 0 || (!seen_dot && !seen_e) {
 		return none
 	}
 	return s.f64()

@@ -126,3 +126,19 @@ fn test_integers_keep_their_text() {
 	assert m['d'] or { Value('') } == Value(i64(-3))
 	assert m['e'] or { Value('') } == Value(i64(0))
 }
+
+fn test_an_exponent_needs_digits_on_both_sides() {
+	for text in ['E', 'e5', 'E30', '3E', '3e+', '.', '-.', '.e5'] {
+		m := parse('a: ${text}\n')!
+		assert m['a'] or { Value(0.0) } == Value(text), text
+	}
+	for text, want in {
+		'1.5':   1.5
+		'3e2':   300.0
+		'1.5E1': 15.0
+		'.5':    0.5
+	} {
+		m := parse('a: ${text}\n')!
+		assert m['a'] or { Value('') } == Value(want), text
+	}
+}
