@@ -9,28 +9,33 @@ import strings
 @[heap]
 struct Outline {
 mut:
-	ids      map[string]bool
-	reserved map[string]bool // ids that a heading further down may need
-	repeats  map[string]int  // last number given to each repeated id
-	entries  []OutlineEntry
-	texts    []string // text of each block, without markup
+	slugs   []string // of each heading, in the order of the document
+	entries []OutlineEntry
+	texts   []string // text of each block, without markup
 }
 
 struct OutlineEntry {
-	id   string
-	text string
+	heading int // index in the document
+	text    string
 }
+
+// Where the id of a heading goes, until all the headings are known. The source holds no
+// NUL, so it cannot forge one.
+const id_open = '\x00id:'
+const id_close = '\x00'
 
 fn (mut r Renderer) heading(line string, level int) {
 	body := heading_text(line)
 	text := inline_text(body)
-	id := r.outline.unique_id(body)
+	heading := r.outline.slugs.len
+	r.outline.slugs << slugify_heading(body)
+	id := '${id_open}${heading}${id_close}'
 	r.outline.add_text(text)
 	// The table of contents holds the sections of the page, not those it quotes.
 	if level == 2 && !r.quoted && text != '' {
 		r.outline.entries << OutlineEntry{
-			id:   id
-			text: text
+			heading: heading
+			text:    text
 		}
 	}
 	r.out.write_string('<h${level} id="${id}">')
@@ -59,38 +64,41 @@ fn (mut o Outline) add_text(text string) {
 	}
 }
 
-// reserve_ids reads the headings ahead: a repeated `Step` must not take `step-1`
-// from the heading `Step 1`.
-fn (mut o Outline) reserve_ids(src string) {
-	// Quotes lose their markers: only their code and their headings matter here.
-	lines := src.split_into_lines().map(if quoted_text(it) == none {
-		it
-	} else {
-		it.trim_left(' >')
-	})
-	mut state := BlockTracker{}
-	for i, line in lines {
-		state = state.next(lines, i)
-		text := after_markers(line).trim_left(' \t>')
-		// `# step 1` can be a comment in some code.
-		if state.open.fence == '' && text.starts_with('#') {
-			o.reserved[slugify_heading(heading_text(text))] = true
-		}
+// ids returns the id of each heading: its slug, then `slug-1` and so on when the
+// document already has it. The numbers are given once all the slugs are known: a
+// repeated `Step` must not take `step-1` from the heading `Step 1`.
+fn (o &Outline) ids() []string {
+	mut reserved := map[string]bool{}
+	for slug in o.slugs {
+		reserved[slug] = true
 	}
+	mut used := map[string]bool{}
+	mut repeats := map[string]int{} // last number given to each repeated id
+	mut ids := []string{cap: o.slugs.len}
+	for slug in o.slugs {
+		base := if slug == '' { 'section' } else { slug }
+		mut id := base
+		for used[id] || (id != slug && reserved[id]) {
+			repeats[base]++
+			id = '${base}-${repeats[base]}'
+		}
+		used[id] = true
+		ids << id
+	}
+	return ids
 }
 
-// unique_id returns the id of a heading: its slug, then `slug-1` and so on when
-// the document already has it.
-fn (mut o Outline) unique_id(heading string) string {
-	slug := slugify_heading(heading)
-	base := if slug == '' { 'section' } else { slug }
-	mut id := base
-	for o.ids[id] || (id != slug && o.reserved[id]) {
-		o.repeats[base]++
-		id = '${base}-${o.repeats[base]}'
+// fill_ids replaces the marks left by `heading`.
+fn fill_ids(html string, ids []string) string {
+	parts := html.split(id_open)
+	mut out := strings.new_builder(html.len)
+	out.write_string(parts[0])
+	for part in parts[1..] {
+		n, rest := part.split_once(id_close) or { continue }
+		out.write_string(ids[n.int()])
+		out.write_string(rest)
 	}
-	o.ids[id] = true
-	return id
+	return out.str()
 }
 
 // slugify_heading turns `Foo Bar 2!` into `foo-bar-2`. Anchors are public: a change
@@ -126,14 +134,14 @@ fn is_mark(r rune) bool {
 			&& !utf8.is_rune_global_punct(r))
 }
 
-fn (o &Outline) table_of_contents() string {
+fn (o &Outline) table_of_contents(ids []string) string {
 	if o.entries.len == 0 {
 		return ''
 	}
 	mut out := strings.new_builder(256)
 	out.write_string('<nav id="TableOfContents">\n  <ul>\n')
 	for entry in o.entries {
-		out.write_string('    <li><a href="#${entry.id}">${escape_html(entry.text)}</a></li>\n')
+		out.write_string('    <li><a href="#${ids[entry.heading]}">${escape_html(entry.text)}</a></li>\n')
 	}
 	out.write_string('  </ul>\n</nav>')
 	return out.str()

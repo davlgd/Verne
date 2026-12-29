@@ -467,10 +467,13 @@ fn test_repeated_headings_have_their_own_id() {
 
 fn test_only_headings_reserve_an_id() {
 	for src, want in {
-		'## A\n\n```\n# a 1\n```\n\n## A':          ['a', 'a-1']
-		'## A\n\n> ```\n> # a 1\n> ```\n\n## A':    ['a', 'a-1']
-		'## A\n\n- ```\n  # a 1\n\n## A\n\n## A 1': ['a', 'a-2', 'a-1']
-		'## A\n\n- ## A\n- > ## A 1':               ['a', 'a-2', 'a-1']
+		'## A\n\n```\n# a 1\n```\n\n## A':                ['a', 'a-1']
+		'## A\n\n> ```\n> # a 1\n> ```\n\n## A':          ['a', 'a-1']
+		'## A\n\n- ```\n  # a 1\n\n## A\n\n## A 1':       ['a', 'a-2', 'a-1']
+		'## A\n\n> ```\n> b\n\n## A\n\n## A 1':           ['a', 'a-2', 'a-1']
+		'## A\n\n- > ```\n  > # a 1\n\n## A':             ['a', 'a-1']
+		'## A\n\n#a 1\n\n<pre>\n\n# a 1\n</pre>\n\n## A': ['a', 'a-1']
+		'## A\n\n- ## A\n- > ## A 1':                     ['a', 'a-2', 'a-1']
 	} {
 		assert render_default(src).split('id="')[1..].map(it.all_before('"')) == want, src
 	}
@@ -554,16 +557,16 @@ fn test_batched_code_blocks_render_the_same_once_filled() {
 
 fn test_a_nul_in_the_source_cannot_forge_a_code_block() {
 	mut batch := &highlight.Batch{}
-	html := render('forged \x00code:0\x00 end\n\n```bash\nsecret\n```\n', Options{ batch: batch })
+	html := render('forged \x00code:0\x00 \x00id:0\x00 end\n\n```bash\nsecret\n```\n', Options{ batch: batch })
 	out := highlight.fill(html, batch.run(highlight.Options{}, batch_dir()))
-	assert out.contains('forged \uFFFDcode:0\uFFFD end')
+	assert out.contains('forged \uFFFDcode:0\uFFFD \uFFFDid:0\uFFFD end')
 	assert out.count('secret') == 1
 	assert !out.contains('\x00')
 }
 
 fn test_an_entity_cannot_forge_a_code_block() {
 	for entity in ['&#0;', '&#x0;', '&#00;'] {
-		mark := '${entity}code:0${entity}'
+		mark := '${entity}code:0${entity}id:0${entity}'
 		html := render('## ${mark}\n\n[a](/${mark} "${mark}") ![${mark}](/${mark}) <https://${mark}>\n', Options{})
 		assert !html.contains('\x00'), html
 	}

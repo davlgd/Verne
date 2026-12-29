@@ -1,6 +1,8 @@
 module highlight
 
+import arrays
 import os
+import runtime
 import time
 
 const site_root = os.join_path(os.temp_dir(), 'verne-batch-${os.getpid()}')
@@ -61,8 +63,12 @@ fn test_run_files_highlights_a_group_without_falling_back() {
 	for code in codes {
 		batch.add(code, 'bash')
 	}
-	parts := batch.run_files([0, 1, 2], 'bash', Options{}, test_work_dir)!
-	assert parts.len == codes.len
+	batch.add('a = 1', 'python')
+	jobs := [Job{'bash', [0]}, Job{'bash', [1, 2]}, Job{'python', [3]}]
+	results := batch.run_jobs(jobs, Options{}, test_work_dir)
+	assert results.map(it.len) == [1, 2, 1]
+	assert decorate(results[2][0], 'python') == run('a = 1', 'python', Options{})!
+	parts := arrays.flatten(results)
 	for i, code in codes {
 		assert decorate(parts[i], 'bash') == run(code, 'bash', Options{})!
 	}
@@ -81,27 +87,76 @@ fn test_batch_keeps_the_order_past_one_process() {
 	}
 }
 
+// use_stub replaces chroma with a shell script until the returned function runs.
+fn use_stub(script string) !fn () {
+	bin := os.join_path(os.temp_dir(), 'verne-stub-${os.getpid()}')
+	os.mkdir_all(bin)!
+	stub := os.join_path(bin, 'chroma')
+	os.write_file(stub, '#!/bin/sh\n${script}\n')!
+	os.chmod(stub, 0o755)!
+	previous := os.getenv('VERNE_CHROMA_PATH')
+	os.setenv('VERNE_CHROMA_PATH', bin, true)
+	return fn [bin, previous] () {
+		if previous == '' {
+			os.unsetenv('VERNE_CHROMA_PATH')
+		} else {
+			os.setenv('VERNE_CHROMA_PATH', previous, true)
+		}
+		os.rmdir_all(bin) or {}
+	}
+}
+
+fn test_a_failed_job_leaves_the_others_alone() {
+	$if windows {
+		return
+	}
+	restore := use_stub('case "$*" in *--lexer=bad*) exit 1 ;; esac\nfor a; do case "$a" in --*) ;; *) printf \'<pre class="chroma"><code>\'; cat "$a"; printf \'</code></pre>\' ;; esac; done')!
+	defer {
+		restore()
+	}
+	mut batch := Batch{}
+	mut jobs := []Job{}
+	for i in 0 .. 60 {
+		lang := if i % 3 == 0 { 'bad' } else { 'good' }
+		batch.add('block${i}', lang)
+		jobs << Job{lang, [i]}
+	}
+	for i, parts in batch.run_jobs(jobs, Options{}, test_work_dir) {
+		if i % 3 == 0 {
+			assert parts == []
+		} else {
+			assert parts == ['${chroma_pre}<code>block${i}</code></pre>']
+		}
+	}
+}
+
+fn test_jobs_run_at_the_same_time() {
+	$if windows {
+		return
+	}
+	if runtime.nr_jobs() < 2 {
+		return
+	}
+	// Each process waits for the other one, and fails after five seconds alone.
+	restore := use_stub('dir=$(dirname "$0"); : > "$dir/run-$$"\nfor _ in $(seq 100); do\n[ $(ls "$dir" | grep -c run-) -gt 1 ] && printf \'<pre class="chroma"></pre>\' && exit\nsleep 0.05\ndone\nexit 1')!
+	defer {
+		restore()
+	}
+	mut batch := Batch{}
+	batch.add('a', 'x')
+	batch.add('b', 'y')
+	results := batch.run_jobs([Job{'x', [0]}, Job{'y', [1]}], Options{}, test_work_dir)
+	assert results.map(it.len) == [1, 1]
+}
+
 fn test_batch_retries_one_by_one_when_a_grouped_run_fails() {
 	$if windows {
 		return
 	}
-	bin := os.join_path(os.temp_dir(), 'verne-stub-${os.getpid()}')
-	os.mkdir_all(bin)!
-	defer {
-		os.rmdir_all(bin) or {}
-	}
 	// Refuses file arguments, wraps stdin in chroma's markup.
-	stub := os.join_path(bin, 'chroma')
-	os.write_file(stub, '#!/bin/sh\nfor a; do case "$a" in --*) ;; *) exit 1 ;; esac; done\nprintf \'<pre class="chroma"><code>\'; cat; printf \'</code></pre>\'\n')!
-	os.chmod(stub, 0o755)!
-	previous := os.getenv_opt('VERNE_CHROMA_PATH')
-	os.setenv('VERNE_CHROMA_PATH', bin, true)
+	restore := use_stub('for a; do case "$a" in --*) ;; *) exit 1 ;; esac; done\nprintf \'<pre class="chroma"><code>\'; cat; printf \'</code></pre>\'')!
 	defer {
-		if p := previous {
-			os.setenv('VERNE_CHROMA_PATH', p, true)
-		} else {
-			os.unsetenv('VERNE_CHROMA_PATH')
-		}
+		restore()
 	}
 	mut batch := Batch{}
 	batch.add('one', 'bash')

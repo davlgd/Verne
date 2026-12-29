@@ -86,7 +86,7 @@ If a claim does not trace back cleanly, it is a finding.
 6. **Internal links and anchors**
    - Every relative link resolves to a real file under `docs/content/`.
    - Every `#anchor` resolves — anchors are slugified from `## `/`### `
-     headings by `Outline.unique_id` in `src/mdrender/heading.v`, which also
+     headings by `Outline.ids` in `src/mdrender/heading.v`, which also
      numbers the repeated ones. Run the doc and verify each fragment lands.
 
 7. **Examples and tutorials**

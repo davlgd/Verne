@@ -70,25 +70,24 @@ pub fn verify() VerifyResult {
 	if path == '' {
 		return VerifyResult{}
 	}
-	out, code := exec_argv(path, ['--version'], '') or {
+	res := exec_argv(path, ['--version'], '')
+	if res.code != 0 {
+		reason := [res.stderr, res.stdout].map(it.trim_space()).filter(it != '').join('\n')
 		return VerifyResult{
 			found: true
 			path:  path
-			err:   err.msg()
-		}
-	}
-	if code != 0 {
-		return VerifyResult{
-			found: true
-			path:  path
-			err:   out.trim_space()
+			err:   if reason == '' {
+				'exit code ${res.code}'
+			} else {
+				'exit code ${res.code}: ${reason}'
+			}
 		}
 	}
 	return VerifyResult{
 		found:    true
 		path:     path
 		runnable: true
-		version:  out.trim_space()
+		version:  res.stdout.trim_space()
 	}
 }
 
@@ -105,7 +104,7 @@ pub fn ensure_available() ! {
 		return error('chroma binary not found${hint} — install it from ${install_url} or set VERNE_CHROMA_PATH to its directory')
 	}
 	if !r.runnable {
-		return error('chroma at ${r.path} failed to run (${r.err}) — reinstall from ${install_url}')
+		return error('chroma at ${r.path} failed to run, with ${r.err}\nCheck that `${r.path} --version` works in this directory, or install it from ${install_url}')
 	}
 }
 
@@ -121,13 +120,8 @@ pub fn run(code string, lang string, opts Options) !string {
 	if !valid_lang(lang) {
 		return fallback(code, lang)
 	}
-	out, code_status := exec_argv(path, chroma_args(lang, opts), code) or {
-		return fallback(code, lang)
-	}
-	if code_status != 0 {
-		return fallback(code, lang)
-	}
-	return decorate(out, lang)
+	res := exec_argv(path, chroma_args(lang, opts), code)
+	return if res.code == 0 { decorate(res.stdout, lang) } else { fallback(code, lang) }
 }
 
 fn chroma_args(lang string, opts Options) []string {
@@ -156,26 +150,42 @@ fn decorate(chroma_html string, lang string) string {
 	return '<div class="highlight">' + decorated + '</div>'
 }
 
+struct ProcessResult {
+	stdout string
+	stderr string
+	code   int
+}
+
 // exec_argv spawns `path` with `args` (no shell), pipes `stdin_data` to its
-// stdin, and returns (stdout, exit_code). Using argv + os.Process means
-// neither the binary path nor any flag is interpreted by /bin/sh.
-fn exec_argv(path string, args []string, stdin_data string) !(string, int) {
+// stdin, and waits for its end. Using argv + os.Process means neither the
+// binary path nor any flag is interpreted by /bin/sh.
+fn exec_argv(path string, args []string, stdin_data string) ProcessResult {
 	mut p := os.new_process(path)
 	p.set_args(args)
 	p.set_redirect_stdio()
 	p.run()
+	// Read on the side: a process that fills this pipe would wait for ever.
+	errors := spawn p.stderr_slurp()
 	if stdin_data != '' {
+		// A process that ends without reading its input must not end verne too.
+		// The handler, unlike an ignored signal, is not passed on to the process.
+		os.signal_opt(.pipe, fn (_ os.Signal) {}) or {}
 		p.stdin_write(stdin_data)
 	}
 	os.fd_close(p.stdio_fd[0])
 	// p.close() closes every descriptor still set. By then another thread may
 	// have been given this number again, and would lose its own descriptor.
 	p.stdio_fd[0] = -1
-	out := p.stdout_slurp()
+	stdout := p.stdout_slurp()
+	stderr := errors.wait()
 	p.wait()
 	code := p.code
 	p.close()
-	return out, code
+	return ProcessResult{
+		stdout: stdout
+		stderr: stderr
+		code:   code
+	}
 }
 
 fn fallback(code string, lang string) string {

@@ -2,6 +2,7 @@ module content
 
 import config
 import crypto.sha256
+import net
 import os
 
 const repos = '[
@@ -69,4 +70,39 @@ fn test_a_failed_request_is_reported() {
 	os.write_file(saved, '{"message": "rate limit"}')!
 	site.fetch_projects_at(url, '', {})
 	assert site.projects_error.contains('127.0.0.1:1'), site.projects_error
+}
+
+// serve_once answers one request with `body`.
+fn serve_once(mut listener net.TcpListener, body string) {
+	mut conn := listener.accept() or { panic(err) }
+	mut buf := []u8{len: 4096}
+	conn.read(mut buf) or { panic(err) }
+	conn.write_string('HTTP/1.1 200 OK\r\nContent-Length: ${body.len}\r\nConnection: close\r\n\r\n${body}') or {
+		panic(err)
+	}
+	conn.close() or {}
+}
+
+fn test_an_answer_that_cannot_be_saved_is_used_and_reported() {
+	root := os.join_path(os.temp_dir(), 'verne-unsaved-${os.getpid()}')
+	os.mkdir_all(root)!
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	// A file stands where the cache directory should be.
+	os.write_file(os.join_path(root, '.cache'), '')!
+	mut site := &Site{
+		cfg: config.Config{
+			root: root
+		}
+	}
+	mut listener := net.listen_tcp(.ip, '127.0.0.1:0')!
+	defer {
+		listener.close() or {}
+	}
+	server := spawn serve_once(mut listener, repos)
+	site.fetch_projects_at('http://127.0.0.1:${listener.addr()!.port()!}/repos', '', {})
+	server.wait()
+	assert site.projects.len == 4 && site.projects_error == ''
+	assert site.warnings.len == 1 && site.warnings[0].contains('could not be saved'), site.warnings.str()
 }

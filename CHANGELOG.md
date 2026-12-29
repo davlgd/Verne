@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Builds of sites with many code blocks are much faster: the code blocks of
   all pages are now highlighted with one `chroma` process per language (per
-  500 blocks) instead of one process per block. The `markdownify` filter
+  500 blocks) instead of one process per block, and up to 8 processes at a
+  time (#33). The `markdownify` filter
   still starts one process per block. The HTML is unchanged.
 - A NUL character in a Markdown source is now rendered as U+FFFD, as
   CommonMark requires.
@@ -102,6 +103,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   real tag.
 - The text of an image no longer shows Markdown markers in `alt` and in its
   caption.
+- When `chroma` is found but does not run, the message gives its exit code
+  and what it printed, instead of only advising to install it again (#36).
+- A `chroma` that prints many errors no longer blocks the build for ever, and
+  one that ends without reading its input no longer ends `verne` without a
+  message.
 - A GitHub request that fails, or whose answer cannot be used, no longer
   empties `site.projects`: the build uses the last good answer saved in
   `.cache/`, whatever its age, and prints a warning. It also warns when
