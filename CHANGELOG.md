@@ -46,6 +46,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The build stops on a YAML text whose quote is not closed on its line, or is
   followed by something else (`"Foo" and "Bar"`). The text used to keep some
   of its quotes.
+- The build stops when two pages have the same address, such as `x.md` and
+  `x/_index.md`, or when a page has the address of a generated tag page. One
+  used to replace the other. Addresses that only differ by case count as the
+  same: macOS and Windows would mix them up. A file of `static/` can still
+  replace a page (#23).
 - The build stops when a page without a date is in a section whose permalink
   uses `:year`, `:month` or `:day`. It used to be written under `/0/00/`.
 - YAML integers whose text would be lost, such as `007` or `+1`, are now

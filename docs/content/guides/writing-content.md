@@ -38,8 +38,9 @@ Recognised top-level keys:
   `verne.yaml` (off by default). Tags that differ only by case (`Blog`,
   `blog`) are the same tag, shown with its most used spelling. The build
   stops when two other tags lead to the same `<slug>`, such as `web dev`
-  and `web-dev`, or when a tag is empty or has no letter or digit. Both
-  `[go, web]` and one `- tag` per line work.
+  and `web-dev`, when a page of yours already has one of these addresses, or
+  when a tag is empty or has no letter or digit. Both `[go, web]` and one
+  `- tag` per line work.
 - **`lastmod`** — *date, default `date`.* Last change of the page, for the
   sitemap, the feeds and the JSON-LD. Written like `date`, which replaces
   it when it is later.
