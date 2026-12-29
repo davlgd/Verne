@@ -370,6 +370,8 @@ fn test_text_wraps_after_an_item_with_an_open_fence() {
 	assert got.ends_with('<li>b\nc</li>\n</ul>\n</li>\n</ul>\n'), got
 	got = render_default('1. a\n  - ```sh\n    x\n    ```\n  - b\nwrapped\n2. c')
 	assert got.ends_with('<li>b\nwrapped</li>\n</ul>\n</li>\n<li>c</li>\n</ol>\n'), got
+	got = render_default('1. a\n    - b\n    ```sh\n    x\n    ```\n   text\nwrapped\n2. c')
+	assert got.ends_with('text\nwrapped</li>\n<li>c</li>\n</ol>\n'), got
 }
 
 fn test_blocks_in_an_item_accept_a_margin() {
@@ -408,11 +410,12 @@ fn test_toc_and_plain_follow_every_code_block() {
 	}
 	assert table_of_contents('a\n2. ## b') == ''
 	assert table_of_contents('1. a\n  - ```sh\n    ## comment\n    ```\n') == ''
+	assert table_of_contents('- a\n    - b\n    ```sh\n    ## comment\n    make\n    ```\n') == ''
 	// Lines that look like a fence without being one.
-	for text in ['>90% a\n    ```\n\n## Install', '<div>\n## a\n</div>\n\n## Install',
-		'a\n| b |\n| --- |\n    ```\n\n## Install', 'a\n    ```\n\n## Install',
-		'<pre>\n```\n</pre>\n\n## Install', '- <pre>\n  ```\n  </pre>\n\n## Install',
-		'- a\n      ```\n\n## Install', 'a\n2. ```\n\n## Install'] {
+	for text in ['1. a\n  b\n      ```\n\n## Install', '>90% a\n    ```\n\n## Install',
+		'<div>\n## a\n</div>\n\n## Install', 'a\n| b |\n| --- |\n    ```\n\n## Install',
+		'a\n    ```\n\n## Install', '<pre>\n```\n</pre>\n\n## Install',
+		'- <pre>\n  ```\n  </pre>\n\n## Install', '- a\n      ```\n\n## Install', 'a\n2. ```\n\n## Install'] {
 		assert render_default(text).contains('<h2 id="install">'), text
 		assert table_of_contents(text).count('<li>') == 1, text
 		assert plain(text).ends_with(' Install'), plain(text)
