@@ -111,6 +111,11 @@ fn test_condition_operators() {
 		CondCase{'m.a is defined', 'Y'},
 		CondCase{'m.gone is defined', 'N'},
 		CondCase{'m.gone is none', 'Y'},
+		// These two operands fail to evaluate; the tests absorb the error.
+		CondCase{'missing is none', 'Y'},
+		CondCase{'i.field is defined', 'N'},
+		CondCase{'m["a"] == "x"', 'Y'},
+		CondCase{'xs[2] is empty', 'Y'},
 		CondCase{'m.a is not none', 'Y'},
 		CondCase{'m.gone is empty', 'Y'},
 		CondCase{'xs is not empty', 'Y'},
