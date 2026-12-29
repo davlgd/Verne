@@ -15,9 +15,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   still starts one process per block. The HTML is unchanged.
 - A NUL character in a Markdown source is now rendered as U+FFFD, as
   CommonMark requires.
+- A number other than 1 at the start of a line no longer cuts a paragraph
+  to open a list, as in CommonMark.
 
 ### Fixed
 
+- List items can hold nested lists, paragraphs, code blocks and quotes, and
+  a list starting at another number than 1 keeps it (#17).
+- A wrapped line of a list item no longer has to be indented (#17).
+- A line that starts with inline code in triple backticks is no longer read
+  as the start of a code block.
+- Inline code between several backticks (``` ``a`b`` ```) no longer keeps some
+  of them.
+- An indented code fence no longer keeps its own indentation in the code.
+- A paragraph can start with an autolink (`<https://…>`).
 - Verne builds again with current V (0.5.3 a79faa6). V no longer searches
   `modules/` directories, rejects sum types that contain themselves by
   value, and deprecates `os.execute`; 0.3.0 fails to compile there (#9).

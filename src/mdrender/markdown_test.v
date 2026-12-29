@@ -28,6 +28,8 @@ fn test_emphasis_strong() {
 
 fn test_inline_code() {
 	assert render_default('use `git push` here') == '<p>use <code>git push</code> here</p>\n'
+	assert render_default('``a`b``') == '<p><code>a`b</code></p>\n'
+	assert render_default('`` `a` ``') == '<p><code>`a`</code></p>\n'
 	assert render_default('html: `<a>`') == '<p>html: <code>&lt;a&gt;</code></p>\n'
 }
 
@@ -249,4 +251,86 @@ fn batch_dir() string {
 
 fn testsuite_end() {
 	os.rmdir_all(batch_dir()) or {}
+}
+
+struct RenderCase {
+	name string
+	src  string
+	want string
+}
+
+fn test_lists() {
+	nested := '<ul>\n<li>a\n<ul>\n<li>b</li>\n</ul>\n</li>\n<li>c</li>\n</ul>\n'
+	cases := [
+		RenderCase{'nested, 2 spaces', '- a\n  - b\n- c', nested},
+		RenderCase{'nested, 3 spaces', '- a\n   - b\n- c', nested},
+		RenderCase{'nested, 4 spaces', '- a\n    - b\n- c', nested},
+		RenderCase{'nested, tab', '- a\n\t- b\n- c', nested},
+		RenderCase{'bullets under a number, 2 spaces', '1. a\n  - b\n2. c', '<ol>\n<li>a\n<ul>\n<li>b</li>\n</ul>\n</li>\n<li>c</li>\n</ol>\n'},
+		RenderCase{'numbers under a bullet', '- a\n  1. b\n  2. c', '<ul>\n<li>a\n<ol>\n<li>b</li>\n<li>c</li>\n</ol>\n</li>\n</ul>\n'},
+		RenderCase{'back to the first level', '- a\n  - b\n    - c\n- d', '<ul>\n<li>a\n<ul>\n<li>b\n<ul>\n<li>c</li>\n</ul>\n</li>\n</ul>\n</li>\n<li>d</li>\n</ul>\n'},
+		RenderCase{'start number', '3. a\n4. b', '<ol start="3">\n<li>a</li>\n<li>b</li>\n</ol>\n'},
+		RenderCase{'start at zero', '0. a', '<ol start="0">\n<li>a</li>\n</ol>\n'},
+		RenderCase{'second paragraph', '1. a\n\n   b\n2. c', '<ol>\n<li>\n<p>a</p>\n<p>b</p>\n</li>\n<li>\n<p>c</p>\n</li>\n</ol>\n'},
+		RenderCase{'blank lines between items', '- a\n\n- b\n\n\n- c', '<ul>\n<li>a</li>\n<li>b</li>\n<li>c</li>\n</ul>\n'},
+		RenderCase{'text after the list', '- a\n\nb', '<ul>\n<li>a</li>\n</ul>\n<p>b</p>\n'},
+		RenderCase{'wrapped text', '- a\n  b', '<ul>\n<li>a\nb</li>\n</ul>\n'},
+		RenderCase{'a year at the start of a line', '- since\n  2024. Yes', '<ul>\n<li>since\n2024. Yes</li>\n</ul>\n'},
+		RenderCase{'quote', '- > a', '<ul>\n<li>\n<blockquote>\n<p>a</p>\n</blockquote>\n</li>\n</ul>\n'},
+		RenderCase{'inline HTML', '- <kbd>K</kbd> *b*', '<ul>\n<li><kbd>K</kbd> <em>b</em></li>\n</ul>\n'},
+		RenderCase{'empty item', '- \n- a', '<ul>\n<li></li>\n<li>a</li>\n</ul>\n'},
+		RenderCase{'rule after a list', '- a\n- - -', '<ul>\n<li>a</li>\n</ul>\n<hr>\n'},
+		RenderCase{'year in prose', 'since\n2024. Yes', '<p>since\n2024. Yes</p>\n'},
+		RenderCase{'unindented wrapped line', '1. a\nb\n2. c\n3. d', '<ol>\n<li>a\nb</li>\n<li>c</li>\n<li>d</li>\n</ol>\n'},
+		RenderCase{'unindented wrapped line, nested', '- a\n  - b\nc', '<ul>\n<li>a\n<ul>\n<li>b\nc</li>\n</ul>\n</li>\n</ul>\n'},
+		RenderCase{'rule right after a list', '- a\n---\n', '<ul>\n<li>a</li>\n</ul>\n<hr>\n'},
+		RenderCase{'other kind of list', '- a\n2. b', '<ul>\n<li>a</li>\n</ul>\n<ol start="2">\n<li>b</li>\n</ol>\n'},
+		RenderCase{'three levels under a number, 2 spaces', '1. a\n  - b\n    - c', '<ol>\n<li>a\n<ul>\n<li>b\n<ul>\n<li>c</li>\n</ul>\n</li>\n</ul>\n</li>\n</ol>\n'},
+		RenderCase{'paragraph of a nested item, 2 spaces', '1. a\n  - b\n\n    c', '<ol>\n<li>a\n<ul>\n<li>\n<p>b</p>\n<p>c</p>\n</li>\n</ul>\n</li>\n</ol>\n'},
+		RenderCase{'three backticks in a wrapped line', 'a\n  ```b``` c\n\nd', '<p>a\n  <code>b</code> c</p>\n<p>d</p>\n'},
+		RenderCase{'list right after a paragraph', 'a:\n1. b', '<p>a:</p>\n<ol>\n<li>b</li>\n</ol>\n'},
+	]
+	for c in cases {
+		got := render_default(c.src)
+		assert got == c.want, '${c.name}: ${got}'
+	}
+}
+
+fn test_code_block_in_a_list_item() {
+	// With and without a blank line, the numbering goes on and the code keeps
+	// its own indentation, tabs included.
+	for gap in ['', '\n'] {
+		got := render_default('1. a\n${gap}   ```\n   all:\n   \techo\n\n     x\n   ```\n2. b')
+		assert got.count('<ol') == 1, got
+		assert got.count('<li>') == 2, got
+		assert got.contains('<code>all:\n\techo\n\n  x\n</code>'), got
+	}
+}
+
+fn test_indented_fence_loses_its_own_indentation_only() {
+	got := render_default('  ```\n  a\n    b\n c\n  ```')
+	assert got.contains('<code>a\n  b\nc\n</code>'), got
+}
+
+fn test_deep_nesting_is_bounded() {
+	got := render_default('- * '.repeat(20_000) + 'end')
+	assert got.count('<ul>') == max_list_depth
+	assert got.count('</ul>') == max_list_depth
+	assert got.contains('end')
+}
+
+fn test_a_paragraph_can_start_with_an_autolink() {
+	want := '<p><a href="https://example.com">https://example.com</a> *</p>\n'
+	assert render_default('<https://example.com> *') == want
+}
+
+fn test_code_block_indented_less_than_the_item_text() {
+	for src in ['1. a\n  ```\n  b:\n    c\n  ```', '10. a\n   ```\n   b:\n     c\n   ```'] {
+		assert render_default(src).contains('<code>b:\n  c\n</code>'), src
+	}
+}
+
+fn test_text_after_an_open_fence_leaves_the_item() {
+	got := render_default('- ```\n  a\nb')
+	assert got.ends_with('</ul>\n<p>b</p>\n'), got
 }

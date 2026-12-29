@@ -404,6 +404,7 @@ main.container {
 
 .prose-body ul, .prose-body ol { padding-inline-start: 1.4em; }
 .prose-body li + li { margin-top: 0.25em; }
+.prose-body li > :is(* + p, ul, ol, blockquote, .code-wrap) { margin-top: 0.5em; }
 .prose-body li::marker { color: var(--ink-faint); }
 
 .prose-body :not(pre) > code {

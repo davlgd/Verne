@@ -241,17 +241,33 @@ fn rss_summary(p &content.Page) string {
 	return absolutize_urls(html, p.base_url_abs)
 }
 
+// summary_html returns the start of a page: up to its second paragraph, or to
+// the end of the list that holds it, so that no tag is left open.
 fn summary_html(html string) string {
-	if html == '' {
-		return ''
-	}
-	mut count := 0
+	mut paragraphs := 0
+	mut open_lists := 0
 	mut i := 0
 	for i < html.len {
-		idx := html.index_after('</p>', i) or { return html }
-		count++
-		i = idx + 4
-		if count >= 2 {
+		if html[i] != `<` {
+			i++
+			continue
+		}
+		limit := if i + 5 < html.len { i + 5 } else { html.len }
+		tag := html[i..limit]
+		i++
+		if tag.starts_with('</p>') {
+			paragraphs++
+			i += 3
+		} else if tag in ['</ul>', '</ol>'] {
+			open_lists--
+			i += 4
+		} else {
+			if tag.len > 3 && tag[..3] in ['<ul', '<ol'] && tag[3] in [`>`, ` `] {
+				open_lists++
+			}
+			continue
+		}
+		if paragraphs >= 2 && open_lists <= 0 {
 			return html[..i]
 		}
 	}

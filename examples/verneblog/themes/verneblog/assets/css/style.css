@@ -533,6 +533,7 @@ button.vbg-tag.is-active {
 .vbg-prose p { margin: 0; text-wrap: pretty; }
 .vbg-prose ul, .vbg-prose ol { margin: 0; padding-left: 1.4em; }
 .vbg-prose li + li { margin-top: 0.4em; }
+.vbg-prose li > :is(* + p, ul, ol, blockquote, .code-wrap) { margin-top: 0.5em; }
 .vbg-prose strong { font-weight: 600; }
 .vbg-prose em { font-style: italic; }
 .vbg-prose blockquote {

@@ -454,20 +454,21 @@ img, svg, video { display: block; max-width: 100%; height: auto; }
 .vd-prose em { font-style: italic; color: var(--fg); }
 
 .vd-prose ul, .vd-prose ol { margin: 0; padding-left: 1.5rem; }
-.vd-prose ul li, .vd-prose ol li {
+.vd-prose li {
   padding-left: 0.25rem;
   margin: 0.55em 0;
   line-height: var(--line-height);
 }
-.vd-prose ul li::marker { color: var(--muted-2); }
-.vd-prose ol { counter-reset: ol; padding-left: 0.5rem; list-style: none; }
-.vd-prose ol li {
-  counter-increment: ol;
+.vd-prose li > :is(* + p, ul, ol, blockquote, .code-wrap) { margin-top: 0.55em; }
+.vd-prose ul > li::marker { color: var(--muted-2); }
+.vd-prose ol { padding-left: 0.5rem; list-style: none; }
+.vd-prose ol > li {
   position: relative;
   padding-left: 1.7rem;
 }
-.vd-prose ol li::before {
-  content: counter(ol, decimal-leading-zero);
+.vd-prose ol > li::before {
+  /* The built-in counter follows the `start` attribute. */
+  content: counter(list-item, decimal-leading-zero);
   position: absolute;
   left: 0;
   top: 0.05em;
