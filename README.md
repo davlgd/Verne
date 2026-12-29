@@ -141,8 +141,9 @@ sites (docs + the three above) on ports 1313–1316 simultaneously with
 mise run test
 ```
 
-Each module ships with `*_test.v` next to it. The template engine tests
-cover parsing, evaluation, filters, shortcodes, and whitespace control.
+Modules ship with `*_test.v` next to their sources, except `assets` and
+`meta`, which have none yet. The template engine tests cover parsing,
+evaluation, filters, shortcodes, and whitespace control.
 
 ## License
 
