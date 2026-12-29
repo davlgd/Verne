@@ -85,8 +85,43 @@ fn test_compare_eq() {
 }
 
 fn test_is_defined() {
-	ctx := map[string]Value{}
+	mut ctx := map[string]Value{}
 	assert render('{% if x is defined %}Y{% else %}N{% endif %}', ctx) == 'N'
+	assert render('{% if x is not defined %}Y{% else %}N{% endif %}', ctx) == 'Y'
+	// A variable bound to none is still defined.
+	ctx['x'] = none_value
+	assert render('{% if x is defined %}Y{% else %}N{% endif %}', ctx) == 'Y'
+}
+
+struct CondCase {
+	cond string
+	want string
+}
+
+fn test_condition_operators() {
+	mut ctx := map[string]Value{}
+	ctx['xs'] = Value([Value('a'), Value('b')])
+	ctx['i'] = Value(i64(1))
+	for c in [
+		CondCase{'xs[1] == "b"', 'Y'},
+		CondCase{'xs[i] == "b"', 'Y'},
+		CondCase{'i < 1', 'N'},
+		CondCase{'i <= 1', 'Y'},
+		CondCase{'2 > i', 'Y'},
+		CondCase{'i >= 2', 'N'},
+		CondCase{'not i == 2', 'Y'},
+		CondCase{'i == 1 and i < 2', 'Y'},
+		CondCase{'i == 1 and i == 2', 'N'},
+		CondCase{'i == 2 or i == 1', 'Y'},
+		CondCase{'i == 2 or i == 3', 'N'},
+		// `missing` is undefined: evaluating it would fail the render.
+		CondCase{'i == 2 and missing', 'N'},
+		CondCase{'i == 1 or missing', 'Y'},
+		CondCase{'not (i == 2 or xs[0] == "b") and "a" in xs', 'Y'},
+	] {
+		got := render('{% if ' + c.cond + ' %}Y{% else %}N{% endif %}', ctx)
+		assert got == c.want, c.cond
+	}
 }
 
 fn test_in_membership() {
