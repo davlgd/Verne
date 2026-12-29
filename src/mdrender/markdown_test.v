@@ -1,6 +1,7 @@
 module mdrender
 
 import highlight
+import os
 
 fn render_default(src string) string {
 	return render(src, Options{})
@@ -230,5 +231,22 @@ fn test_batched_code_blocks_render_the_same_once_filled() {
 	src := '```bash\necho 1\n```\n\n> ```v\n> fn f() {}\n> ```\n\n- item\n\n  ```python\n  x = 1\n  ```\n\n```\nplain\n```\n'
 	mut batch := &highlight.Batch{}
 	html := render(src, Options{ batch: batch })
-	assert highlight.fill(html, batch.run(highlight.Options{})) == render(src, Options{})
+	assert highlight.fill(html, batch.run(highlight.Options{}, batch_dir())) == render(src, Options{})
+}
+
+fn test_a_nul_in_the_source_cannot_forge_a_code_block() {
+	mut batch := &highlight.Batch{}
+	html := render('forged \x00code:0\x00 end\n\n```bash\nsecret\n```\n', Options{ batch: batch })
+	out := highlight.fill(html, batch.run(highlight.Options{}, batch_dir()))
+	assert out.contains('forged \uFFFDcode:0\uFFFD end')
+	assert out.count('secret') == 1
+	assert !out.contains('\x00')
+}
+
+fn batch_dir() string {
+	return os.join_path(os.temp_dir(), 'verne-mdrender-${os.getpid()}')
+}
+
+fn testsuite_end() {
+	os.rmdir_all(batch_dir()) or {}
 }

@@ -1,6 +1,7 @@
 module content
 
 import config
+import os
 import template
 import time
 import yaml
@@ -255,4 +256,28 @@ fn test_link_section_neighbors_falls_back_to_date_when_summary_empty() {
 	assert !isnil(c.next_in_section) && c.next_in_section.rel_permalink == '/chapter/b/'
 	assert !isnil(a.prev_in_section) && a.prev_in_section.rel_permalink == '/chapter/b/'
 	assert isnil(a.next_in_section)
+}
+
+fn test_build_site_puts_every_code_block_in_its_page() {
+	root := os.join_path(os.temp_dir(), 'verne-build-site-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.mkdir_all(os.join_path(root, 'content', 'posts'))!
+	for name in ['alpha', 'beta'] {
+		os.write_file(os.join_path(root, 'content', 'posts', '${name}.md'), '---\ntitle: ${name}\n---\n\n```bash\n${name}code\n```\n')!
+	}
+	site := build_site(config.Config{ root: root })!
+	mut checked := 0
+	for p in site.pages {
+		if p.title !in ['alpha', 'beta'] {
+			continue
+		}
+		other := if p.title == 'alpha' { 'beta' } else { 'alpha' }
+		assert p.body_html.contains('${p.title}code')
+		assert !p.body_html.contains('${other}code')
+		assert !p.body_html.contains('\x00')
+		checked++
+	}
+	assert checked == 2
 }
