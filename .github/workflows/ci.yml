@@ -20,6 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: vlang/setup-v@v1.7
+      # Installs chroma from mise.toml: without it the highlighting tests only
+      # see the plain fallback.
+      - uses: jdx/mise-action@v5
 
       - name: Verify formatting
         run: v fmt -verify .
