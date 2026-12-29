@@ -72,10 +72,10 @@ If a claim does not trace back cleanly, it is a finding.
 5. **Markdown / writing claims (guides/writing-content.md)**
    - The "what works" list matches the renderer's actual support: ATX
      headings, fenced code, lists, blockquotes (with GitHub callouts),
-     pipe tables, autolinks, raw HTML — but not setext headings or
-     reference-style links. Drift here is the most common failure mode.
+     pipe tables, strikethrough, autolinks, raw HTML — but not setext
+     headings or reference-style links. Drift here is the most common failure mode.
    - TOC is only built from `## ` headings (not `###`) — see
-     `mdrender.table_of_contents`.
+     `Outline.table_of_contents` in `src/mdrender/heading.v`.
    - The code-fence wrapper attribute (`data-lang`) lives on the outer
      `<div class="code-wrap">`, not on `<pre>`.
    - The callout markup contract: a `<p class="callout-badge">` always,
@@ -86,8 +86,8 @@ If a claim does not trace back cleanly, it is a finding.
 6. **Internal links and anchors**
    - Every relative link resolves to a real file under `docs/content/`.
    - Every `#anchor` resolves — anchors are slugified from `## `/`### `
-     headings via `mdrender.slugify_heading`. Run the doc and verify each
-     fragment lands.
+     headings by `Outline.unique_id` in `src/mdrender/heading.v`, which also
+     numbers the repeated ones. Run the doc and verify each fragment lands.
 
 7. **Examples and tutorials**
    - Code blocks marked `bash`/`yaml`/`v` are runnable as written. Copy

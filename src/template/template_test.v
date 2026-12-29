@@ -456,3 +456,29 @@ fn test_decimals_are_numbers_printed_as_written() {
 	})) == '"1e999"'
 	assert render('{% if d is number %}yes{% endif %}{% if z %}no{% endif %}', ctx) == 'yes'
 }
+
+fn test_plainify_only_removes_tags() {
+	mut e := new()
+	for src, want in {
+		'<p>Hi <b>there</b></p>':       'Hi there'
+		'a < b, c > d <br> e':          'a < b, c > d  e'
+		'<!-- a > b -->c<!DOCTYPE x>d': 'cd'
+		'1 <2 <b and more':             '1 <2 < b and more'
+		'<':                            '<'
+		// Used with `safe`, the result must not hold a tag.
+		'<<b>script>x<<b>/script>':     '< script>x< /script>'
+		'<img src=x onerror=alert(1) ': '< img src=x onerror=alert(1) '
+		'<?php a':                      '< ?php a'
+		'<b title="a > b" c>K</b>':     'K'
+		"<b title = '>'>K</b>":         'K'
+		'<b title="a>K</b> "c':         'K "c'
+		'a "b" <b>"c</b> > d="':        'a "b" "c > d="'
+		'<?php a ?>b':                  'b'
+		'<<b>!--':                      '< !--'
+	} {
+		got := e.render('{{ s | plainify | safe }}', {
+			's': Value(src)
+		})!
+		assert got == want, src
+	}
+}

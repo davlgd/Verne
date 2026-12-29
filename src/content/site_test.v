@@ -519,3 +519,17 @@ fn test_yaml_scalars_in_templates() {
 		text: '1.10'
 	})
 }
+
+fn test_words_are_counted_without_the_markup() {
+	root := os.join_path(os.temp_dir(), 'verne-words-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	os.mkdir_all(os.join_path(root, 'content'))!
+	body := 'word '.repeat(596) + '\n\n---\n\n| a | b |\n| --- | --- |\n| *c* | <b>d</b> |\n'
+	os.write_file(os.join_path(root, 'content', 'a.md'), '---\ntitle: t\n---\n\n${body}')!
+	site := build_site(config.Config{ root: root })!
+	page := site.pages.filter(it.base_filename == 'a')[0]
+	assert page.word_count == 600
+	assert page.reading_time == 3
+}

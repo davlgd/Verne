@@ -5,9 +5,9 @@
 //   block: ATX headings (#..######), paragraphs, fenced code (```lang),
 //          unordered lists (- / *), ordered lists (1.), blockquotes (>),
 //          horizontal rules (---/***/___), raw HTML blocks, GFM tables
-//   inline: emphasis (* / _), strong (** / __), code (`...`), links,
-//           images, autolinks (<http://...>), hard line breaks ("  \n"),
-//           HTML pass-through (when allow_html=true)
+//   inline: emphasis (* / _), strong (** / __), strikethrough (~~), code
+//           (`...`), links, images, autolinks (<http://...>), hard line breaks ("  \n"),
+//           HTML pass-through
 //
 // Output is a string of HTML. By default each code fence is highlighted at
 // once through the highlight module. With `Options.batch` set, fences are only
@@ -22,13 +22,13 @@
 //     two blocks of the same item does
 module mdrender
 
+import encoding.html
 import strings
 import highlight
 
 pub struct Options {
 pub:
-	allow_html bool = true
-	base_url   string
+	base_url string
 	// When set, code blocks are queued here and the output holds marks for
 	// `highlight.fill` to replace; otherwise each one is highlighted at once.
 	batch &highlight.Batch = unsafe { nil }
@@ -37,17 +37,37 @@ pub:
 // render converts a CommonMark source into HTML, honouring the supplied
 // options (heading anchors, code highlighting, base URL rewriting).
 pub fn render(src string, opts Options) string {
+	return render_document(src, opts).html
+}
+
+pub struct Document {
+pub:
+	html  string
+	toc   string // list of links to the `##` headings, '' without any
+	plain string // text without markup, for search and word counts
+}
+
+// render_document renders a page, its table of contents and its text.
+pub fn render_document(src string, opts Options) Document {
 	mut r := Renderer{
 		opts: opts
 	}
-	return r.render(src)
+	r.outline.reserve_ids(src)
+	body := r.render(src)
+	return Document{
+		html:  body
+		toc:   r.outline.table_of_contents()
+		plain: r.outline.texts.join(' ')
+	}
 }
 
 struct Renderer {
 	opts    Options
 	in_item bool // rendering the content of a list item
+	quoted  bool // rendering the content of a quote
 	depth   int
 mut:
+	outline    &Outline        = &Outline{} // shared by the whole document
 	out        strings.Builder = strings.new_builder(1024)
 	paragraphs []ParagraphSpan // set in list items only
 	loose      bool            // a blank line separates two blocks
@@ -99,7 +119,7 @@ fn (mut r Renderer) render_lines(lines []string) string {
 		// An item can start with an inline tag: `- <kbd>K</kbd> *opens* it`.
 		starts_html := starts_block_tag(strip_margin(line))
 			|| (is_html_block_start(line) && !(r.in_item && i == 0))
-		if r.opts.allow_html && starts_html {
+		if starts_html {
 			i = r.html_block(lines, i)
 			continue
 		}
@@ -153,97 +173,6 @@ fn atx_level(line string) ?int {
 	return level
 }
 
-fn (mut r Renderer) heading(line string, level int) {
-	body := line.trim_left(' ').trim_left('#').trim_left(' \t').trim_right(' #\t')
-	slug := slugify_heading(body)
-	r.out.write_string('<h')
-	r.out.write_string(level.str())
-	r.out.write_string(' id="')
-	r.out.write_string(escape_attr(slug))
-	r.out.write_string('">')
-	r.out.write_string(render_inline(body, r.opts))
-	r.out.write_string('<a class="anchor mono" href="#')
-	r.out.write_string(escape_attr(slug))
-	r.out.write_string('" aria-label="Permalink to ')
-	r.out.write_string(escape_attr(body))
-	r.out.write_string('"><span aria-hidden="true">#</span></a></h')
-	r.out.write_string(level.str())
-	r.out.write_string('>\n')
-}
-
-// slugify_heading turns a heading string into the kebab-case anchor id used
-// by the renderer (`Foo Bar 2!` → `foo-bar-2`).
-pub fn slugify_heading(s string) string {
-	mut buf := strings.new_builder(s.len)
-	mut prev_dash := true
-	for c in s.to_lower() {
-		if (c >= `a` && c <= `z`) || (c >= `0` && c <= `9`) {
-			buf.write_u8(c)
-			prev_dash = false
-		} else if c == ` ` || c == `-` || c == `_` || c == `\t` {
-			if !prev_dash {
-				buf.write_u8(`-`)
-				prev_dash = true
-			}
-		}
-	}
-	mut out := buf.str()
-	for out.ends_with('-') {
-		out = out[..out.len - 1]
-	}
-	return out
-}
-
-// table_of_contents extracts an `<ul>` of nested heading links from a
-// Markdown source, skipping headings inside fenced code and HTML blocks.
-pub fn table_of_contents(src string) string {
-	mut headings := []Heading{}
-	lines := src.split_into_lines()
-	mut i := 0
-	mut code := BlockTracker{}
-	for i < lines.len {
-		code = code.next(lines, i)
-		if code.inside || code.open.html {
-			i++
-			continue
-		}
-		t := strip_margin(code.text)
-		if t.starts_with('## ') {
-			body := t.trim_left('#').trim_left(' \t').trim_right(' #\t')
-			headings << Heading{
-				level: 2
-				text:  plain_inline(body)
-				slug:  slugify_heading(body)
-			}
-		}
-		i++
-	}
-	if headings.len == 0 {
-		return ''
-	}
-	mut out := strings.new_builder(256)
-	out.write_string('<nav id="TableOfContents">\n  <ul>\n')
-	for h in headings {
-		out.write_string('    <li><a href="#')
-		out.write_string(escape_attr(h.slug))
-		out.write_string('">')
-		out.write_string(escape_html(h.text))
-		out.write_string('</a></li>\n')
-	}
-	out.write_string('  </ul>\n</nav>')
-	return out.str()
-}
-
-struct Heading {
-	level int
-	text  string
-	slug  string
-}
-
-fn plain_inline(s string) string {
-	return s
-}
-
 fn (mut r Renderer) fence(lines []string, start int) int {
 	open := lines[start].trim_left(' ')
 	open_indent := lines[start].len - open.len
@@ -269,6 +198,7 @@ fn (mut r Renderer) fence(lines []string, start int) int {
 		i++
 	}
 	code := buf.str()
+	r.outline.add_text(code)
 	r.out.write_string('<div class="code-wrap reveal" data-lang="')
 	r.out.write_string(escape_attr(if lang != '' { lang } else { 'text' }))
 	r.out.write_string('"')
@@ -436,6 +366,7 @@ fn (mut r Renderer) blockquote(lines []string, start int) int {
 		r.out.write_string('</p>\n')
 		if !callout_untitled {
 			r.out.write_string('<p class="callout-title">')
+			r.outline.add_text(inline_text(callout_title))
 			r.out.write_string(render_inline(callout_title, r.opts))
 			r.out.write_string('</p>\n')
 		}
@@ -443,8 +374,10 @@ fn (mut r Renderer) blockquote(lines []string, start int) int {
 		r.out.write_string('<blockquote>\n')
 	}
 	mut inner := Renderer{
-		opts:  r.opts
-		depth: r.depth + 1
+		opts:    r.opts
+		quoted:  true
+		depth:   r.depth + 1
+		outline: r.outline
 	}
 	r.out.write_string(inner.render(buf.str()))
 	r.out.write_string('</blockquote>\n')
@@ -494,7 +427,9 @@ fn (mut r Renderer) paragraph(lines []string, start int) int {
 		buf.write_string(l)
 		i++
 	}
-	text := render_inline(buf.str(), r.opts)
+	source := buf.str()
+	r.outline.add_text(inline_text(source))
+	text := render_inline(source, r.opts)
 	if r.in_item {
 		begin := r.out.len
 		r.out.write_string(text)
@@ -513,7 +448,7 @@ fn (mut r Renderer) paragraph(lines []string, start int) int {
 
 fn interrupts_paragraph(line string) bool {
 	if atx_level(line) != none || (indent_of(line) < 4 && fence_open_len(line) > 0) || quoted_text(line) != none
-		|| is_hr(line.trim_space()) {
+		|| is_hr(line.trim_space()) || closing_marker(strip_margin(line)) != '' {
 		return true
 	}
 	marker := list_marker(line) or { return false }
@@ -627,6 +562,7 @@ fn (mut r Renderer) table(lines []string, start int) int {
 		} else {
 			r.out.write_string('<th>')
 		}
+		r.outline.add_text(inline_text(h.trim_space()))
 		r.out.write_string(render_inline(h.trim_space(), r.opts))
 		r.out.write_string('</th>')
 	}
@@ -652,6 +588,7 @@ fn (mut r Renderer) table(lines []string, start int) int {
 			} else {
 				r.out.write_string('<td>')
 			}
+			r.outline.add_text(inline_text(cell))
 			r.out.write_string(render_inline(cell, r.opts))
 			r.out.write_string('</td>')
 		}
@@ -665,71 +602,37 @@ fn (mut r Renderer) table(lines []string, start int) int {
 	return i
 }
 
-fn is_html_block_start(line string) bool {
-	if line.len < 2 {
-		return false
-	}
-	if line[0] != `<` || autolink_end(line, 0) != none {
-		return false
-	}
-	c := line[1]
-	if c == `/` || (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || c == `!` {
-		return true
-	}
-	return false
-}
-
-// block_tags are the elements that start an HTML block even after a margin or a
-// list marker, and that an unindented line cannot add to a list item. Unlike in
-// CommonMark, they do not end a paragraph. The others, such as `<kbd>`, can be
-// part of a text.
-const block_tags = ['address', 'article', 'aside', 'blockquote', 'body', 'center', 'dd', 'details',
-	'dialog', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2',
-	'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'iframe', 'legend', 'li', 'main', 'menu', 'nav', 'ol',
-	'p', 'pre', 'script', 'section', 'style', 'summary', 'table', 'tbody', 'td', 'textarea', 'tfoot',
-	'th', 'thead', 'tr', 'ul']
-
-fn starts_block_tag(line string) bool {
-	if line.starts_with('<!') {
-		return true
-	}
-	if !line.starts_with('<') {
-		return false
-	}
-	rest := line[1..].trim_string_left('/')
-	mut end := 0
-	for end < rest.len && rest[end].is_alnum() {
-		end++
-	}
-	// `<form-field>` is a custom element, not a form.
-	name_ends := end == rest.len || rest[end] in [` `, `\t`, `>`, `/`]
-	return name_ends && rest[..end].to_lower() in block_tags
-}
-
-fn (mut r Renderer) html_block(lines []string, start int) int {
-	mut i := start
-	for i < lines.len {
-		if lines[i].trim_space() == '' {
-			break
-		}
-		r.out.write_string(lines[i])
-		r.out.write_string('\n')
-		i++
-	}
-	return i
-}
-
 // ---- inline ----
 fn render_inline(src string, opts Options) string {
+	return inline(src, opts, true, 0)
+}
+
+// inline_text returns the text that a reader sees, not escaped.
+fn inline_text(src string) string {
+	return inline(src, Options{}, false, 0)
+}
+
+// inline renders emphasis, code, links and so on. Without `as_html`, it only
+// removes the markup. `depth` counts the links and the
+// images that hold `src`.
+fn inline(src string, opts Options, as_html bool, depth int) string {
+	mut spans := Spans{}
+	mut output := InlineOutput{}
 	mut out := strings.new_builder(src.len)
 	bytes := src
 	mut i := 0
 	for i < bytes.len {
 		c := bytes[i]
+		if !as_html && c !in [`\\`, `\``, `*`, `_`, `~`, `!`, `[`, `<`, `&`] {
+			out.write_u8(c)
+			i++
+			continue
+		}
 		match c {
 			`\\` {
 				if i + 1 < bytes.len && is_punct(bytes[i + 1]) {
-					out.write_u8(bytes[i + 1])
+					escaped := bytes[i + 1..i + 2]
+					out.write_string(if as_html { escape_html(escaped) } else { escaped })
 					i += 2
 					continue
 				}
@@ -737,37 +640,41 @@ fn render_inline(src string, opts Options) string {
 				i++
 			}
 			`\`` {
-				end := find_code_close(bytes, i)
+				end := spans.closing(bytes, i)
 				if end > i {
-					out.write_string('<code>')
-					out.write_string(escape_html(code_span_text(bytes[i..end + 1])))
-					out.write_string('</code>')
+					code := code_span_text(bytes[i..end + 1])
+					out.write_string(if as_html {
+						'<code>${escape_html(code)}</code>'
+					} else {
+						code
+					})
 					i = end + 1
 					continue
 				}
-				out.write_u8(c)
-				i++
+				run := run_length(bytes, i)
+				out.write_string(bytes[i..i + run])
+				i += run
 			}
-			`*`, `_` {
-				if span_len, body := emphasis(bytes, i, c) {
-					if span_len >= 4 {
-						out.write_string('<strong>')
-						out.write_string(render_inline(body, opts))
-						out.write_string('</strong>')
-					} else {
-						out.write_string('<em>')
-						out.write_string(render_inline(body, opts))
-						out.write_string('</em>')
-					}
-					i += span_len + body.len
-					continue
+			`*`, `_`, `~` {
+				size := run_length(bytes, i)
+				if c == `~` && size != 2 {
+					out.write_string(bytes[i..i + size])
+				} else {
+					output.pieces << out.str()
+					output.add_delimiter(bytes, i, size)
 				}
-				out.write_u8(c)
-				i++
+				i += size
 			}
 			`!` {
-				if i + 1 < bytes.len && bytes[i + 1] == `[` {
-					if alt, url, title, advance := parse_link(bytes, i + 1) {
+				if depth < max_depth && i + 1 < bytes.len && bytes[i + 1] == `[` {
+					if label, url, title, advance := parse_link(bytes, i + 1, mut spans) {
+						alt := inline(label, opts, false, depth + 1)
+						caption := if title != '' { title } else { alt }
+						if !as_html {
+							out.write_string(caption)
+							i += 1 + advance
+							continue
+						}
 						out.write_string('<figure class="article-figure reveal"><img src="')
 						out.write_string(escape_attr(resolve_url(url, opts)))
 						out.write_string('" alt="')
@@ -779,7 +686,6 @@ fn render_inline(src string, opts Options) string {
 							out.write_string('"')
 						}
 						out.write_string(' loading="lazy">')
-						caption := if title != '' { title } else { alt }
 						if caption != '' {
 							out.write_string('<figcaption>')
 							out.write_string(escape_attr(caption))
@@ -794,7 +700,13 @@ fn render_inline(src string, opts Options) string {
 				i++
 			}
 			`[` {
-				if text, url, title, advance := parse_link(bytes, i) {
+				link := if depth < max_depth { parse_link(bytes, i, mut spans) } else { none }
+				if text, url, title, advance := link {
+					if !as_html {
+						out.write_string(inline(text, opts, false, depth + 1))
+						i += advance
+						continue
+					}
 					out.write_string('<a href="')
 					out.write_string(escape_attr(resolve_url(url, opts)))
 					out.write_string('"')
@@ -804,7 +716,7 @@ fn render_inline(src string, opts Options) string {
 						out.write_string('"')
 					}
 					out.write_string('>')
-					out.write_string(render_inline(text, opts))
+					out.write_string(inline(text, opts, true, depth + 1))
 					out.write_string('</a>')
 					i += advance
 					continue
@@ -814,7 +726,12 @@ fn render_inline(src string, opts Options) string {
 			}
 			`<` {
 				if end := autolink_end(bytes, i) {
-					url := bytes[i + 1..end]
+					url := unescape(bytes[i + 1..end], false)
+					if !as_html {
+						out.write_string(url)
+						i = end + 1
+						continue
+					}
 					out.write_string('<a href="')
 					out.write_string(escape_attr(url))
 					out.write_string('">')
@@ -823,23 +740,26 @@ fn render_inline(src string, opts Options) string {
 					i = end + 1
 					continue
 				}
-				if opts.allow_html {
-					if end := html_tag_end(bytes, i) {
+				if end := spans.raw.end(bytes, i) {
+					if as_html {
 						out.write_string(bytes[i..end + 1])
-						i = end + 1
-						continue
+					} else if separates_words(tag_name(bytes, i)) {
+						out.write_u8(` `)
 					}
+					i = end + 1
+					continue
 				}
-				out.write_string('&lt;')
+				out.write_string(if as_html { '&lt;' } else { '<' })
 				i++
 			}
 			`&` {
-				if is_entity(bytes, i) {
-					out.write_u8(c)
-					i++
+				if end := entity_end(bytes, i) {
+					entity := bytes[i..end]
+					out.write_string(if as_html { entity } else { html.unescape(entity, all: true) })
+					i = end
 					continue
 				}
-				out.write_string('&amp;')
+				out.write_string(if as_html { '&amp;' } else { '&' })
 				i++
 			}
 			`>` {
@@ -848,7 +768,11 @@ fn render_inline(src string, opts Options) string {
 			}
 			`"` {
 				// SmartyPants: open quote at start/after whitespace, close otherwise.
-				prev := if i > 0 { bytes[i - 1] } else { ` ` }
+				mut before := i - 1
+				for before >= 0 && bytes[before] in [`*`, `_`, `~`] {
+					before--
+				}
+				prev := if before >= 0 { bytes[before] } else { ` ` }
 				if prev == ` ` || prev == `\n` || prev == `\t` || prev == `(` || prev == `[` || prev == 0 {
 					out.write_string('&ldquo;')
 				} else {
@@ -888,7 +812,8 @@ fn render_inline(src string, opts Options) string {
 			}
 		}
 	}
-	return out.str()
+	output.pieces << out.str()
+	return output.finish(as_html)
 }
 
 fn is_punct(c u8) bool {
@@ -909,184 +834,64 @@ fn code_span_text(span string) string {
 	return text
 }
 
-fn find_code_close(s string, start int) int {
-	mut count := 0
-	mut i := start
-	for i < s.len && s[i] == `\`` {
-		count++
-		i++
+// run_length counts the characters equal to the one at `start`, itself included.
+fn run_length(s string, start int) int {
+	mut end := start + 1
+	for end < s.len && s[end] == s[start] {
+		end++
 	}
-	for j := i; j < s.len; {
+	return end - start
+}
+
+// Spans finds where the code, the tags and the brackets of a text close. It remembers
+// what it has read, so that the text is not searched again from each bracket.
+struct Spans {
+mut:
+	raw      RawHtml
+	unclosed map[int]int // length of a run: first index known to have no closing run
+	brackets map[int]int // index of a `[`: index of its `]`, -1 without any
+}
+
+// closing returns the index of the last backtick of the span opened at `start`, or
+// -1 when nothing closes it.
+fn (mut c Spans) closing(s string, start int) int {
+	count := run_length(s, start)
+	if from := c.unclosed[count] {
+		if start >= from {
+			return -1
+		}
+	}
+	for j := start + count; j < s.len; {
 		if s[j] != `\`` {
 			j++
 			continue
 		}
-		mut run := 0
-		for j < s.len && s[j] == `\`` {
-			run++
-			j++
-		}
+		run := run_length(s, j)
+		j += run
 		if run == count {
 			return j - 1
 		}
 	}
+	c.unclosed[count] = start
 	return -1
 }
 
-fn emphasis(s string, start int, marker u8) ?(int, string) {
-	mut span := 0
-	for start + span < s.len && s[start + span] == marker && span < 3 {
-		span++
-	}
-	want := if span >= 2 { 4 } else { 2 }
-	delim_len := if span >= 2 { 2 } else { 1 }
-	mut i := start + delim_len
-	if i >= s.len || s[i] == ` ` {
-		return none
-	}
-	for i < s.len {
-		if s[i] == marker {
-			mut run := 0
-			for i + run < s.len && s[i + run] == marker {
-				run++
-			}
-			if run >= delim_len && (i + run >= s.len || s[i + run] != marker) && s[i - 1] != ` ` {
-				body := s[start + delim_len..i]
-				return want, body
-			}
-			i += run
-		} else {
-			i++
-		}
-	}
-	return none
-}
-
-fn parse_link(s string, start int) ?(string, string, string, int) {
-	if s[start] != `[` {
-		return none
-	}
-	mut depth := 1
-	mut i := start + 1
-	for i < s.len && depth > 0 {
-		match s[i] {
-			`\\` {
-				i += 2
-				continue
-			}
-			`[` {
-				depth++
-			}
-			`]` {
-				depth--
-			}
-			else {}
-		}
-
-		if depth == 0 {
-			break
-		}
-		i++
-	}
-	if i >= s.len || depth != 0 || i + 1 >= s.len || s[i + 1] != `(` {
-		return none
-	}
-	text := s[start + 1..i]
-	mut j := i + 2
-	for j < s.len && s[j] == ` ` {
-		j++
-	}
-	url_start := j
-	mut url := ''
-	if j < s.len && s[j] == `<` {
-		j++
-		begin := j
-		for j < s.len && s[j] != `>` && s[j] != `\n` {
-			j++
-		}
-		if j >= s.len || s[j] != `>` {
-			return none
-		}
-		url = s[begin..j]
-		j++
-	} else {
-		mut p := 0
-		for j < s.len && s[j] != ` ` && s[j] != `)` && s[j] != `\n` {
-			if s[j] == `(` {
-				p++
-			} else if s[j] == `)` {
-				if p == 0 {
-					break
-				}
-				p--
-			}
-			j++
-		}
-		url = s[url_start..j]
-	}
-	mut title := ''
-	for j < s.len && s[j] == ` ` {
-		j++
-	}
-	if j < s.len && (s[j] == `"` || s[j] == `'`) {
-		quote := s[j]
-		j++
-		t_start := j
-		for j < s.len && s[j] != quote {
-			j++
-		}
-		if j >= s.len {
-			return none
-		}
-		title = s[t_start..j]
-		j++
-		for j < s.len && s[j] == ` ` {
-			j++
-		}
-	}
-	if j >= s.len || s[j] != `)` {
-		return none
-	}
-	return text, url, title, j + 1 - start
-}
-
 fn autolink_end(s string, start int) ?int {
-	mut i := start + 1
-	for i < s.len && s[i] != `>` && s[i] != ` ` && s[i] != `\n` {
-		i++
-	}
-	if i >= s.len || s[i] != `>` {
-		return none
-	}
-	url := s[start + 1..i]
-	if !(url.starts_with('http://') || url.starts_with('https://') || url.starts_with('mailto:')) {
-		return none
-	}
-	return i
-}
-
-fn html_tag_end(s string, start int) ?int {
-	if start + 1 >= s.len {
-		return none
-	}
-	c := s[start + 1]
-	is_tag_start := c == `/` || c == `!` || c == `?` || (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`)
-	if !is_tag_start {
+	scheme := s[start + 1..int_min(start + 9, s.len)]
+	if !['http://', 'https://', 'mailto:'].any(scheme.starts_with(it)) {
 		return none
 	}
 	mut i := start + 1
-	for i < s.len && s[i] != `>` && s[i] != `\n` && s[i] != `<` {
+	for i < s.len && s[i] !in [`<`, `>`, ` `, `\n`] {
 		i++
 	}
-	if i >= s.len || s[i] != `>` {
-		return none
-	}
-	return i
+	return if i < s.len && s[i] == `>` { i } else { none }
 }
 
-fn is_entity(s string, start int) bool {
+// entity_end returns the index that follows the entity that starts at `start`.
+fn entity_end(s string, start int) ?int {
 	if start + 1 >= s.len {
-		return false
+		return none
 	}
 	mut i := start + 1
 	if s[i] == `#` {
@@ -1094,15 +899,15 @@ fn is_entity(s string, start int) bool {
 	}
 	for i < s.len && i - start < 12 {
 		c := s[i]
-		if c == `;` && i > start + 1 {
-			return true
+		if c == `;` && s[i - 1] !in [`&`, `#`] && s[start..i].to_lower() != '&#x' {
+			return i + 1
 		}
 		if !((c >= `0` && c <= `9`) || (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`)) {
-			return false
+			return none
 		}
 		i++
 	}
-	return false
+	return none
 }
 
 fn resolve_url(url string, opts Options) string {
@@ -1139,95 +944,13 @@ pub fn escape_attr(s string) string {
 	return escape_html(s)
 }
 
-// plain returns the source with all Markdown markup stripped, suitable for
-// search indexing or excerpts.
-pub fn plain(src string) string {
-	mut out := strings.new_builder(src.len)
-	mut code := BlockTracker{}
-	lines := src.replace('\r\n', '\n').split('\n')
-	for i, line in lines {
-		code = code.next(lines, i)
-		if code.edge {
-			continue
-		}
-		if code.inside {
-			// Code-block tokens count as words. Append the line verbatim
-			// so word_count and plain include them.
-			t := line.trim_space()
-			if t != '' {
-				if out.len > 0 {
-					out.write_string(' ')
-				}
-				out.write_string(t)
-			}
-			continue
-		}
-		source := if atx_level(code.text) != none { code.text } else { line }
-		mut t := source.trim_left(' \t').trim_left('#').trim_left(' >\t-*+').trim_space()
-		// strip inline code
-		for t.contains('`') {
-			a := t.index('`') or { break }
-			b := t.index_after('`', a + 1) or { break }
-			t = t[..a] + t[a + 1..b] + t[b + 1..]
-		}
-		// strip links: [text](url) -> text
-		for t.contains('](') {
-			start := t.index('[') or { break }
-			mid := t.index_after('](', start) or { break }
-			end := t.index_after(')', mid) or { break }
-			text := t[start + 1..mid]
-			t = t[..start] + text + t[end + 1..]
-		}
-		// strip images
-		for t.contains('![') {
-			a := t.index('![') or { break }
-			mid := t.index_after('](', a) or { break }
-			end := t.index_after(')', mid) or { break }
-			t = t[..a] + t[a + 2..mid] + t[end + 1..]
-		}
-		// strip bold/italic markers
-		t = t.replace('**', '').replace('__', '').replace('*', '').replace('_', '')
-		if t == '' {
-			continue
-		}
-		if out.len > 0 {
-			out.write_string(' ')
-		}
-		out.write_string(t)
-	}
-	return out.str()
+// word_count returns the number of whitespace-separated words of a text.
+pub fn word_count(text string) int {
+	return text.fields().len
 }
 
-// word_count returns the number of whitespace-separated words in `plain(src)`.
-pub fn word_count(src string) int {
-	p := plain(src)
-	if p == '' {
-		return 0
-	}
-	mut n := 0
-	mut in_word := false
-	for c in p {
-		if c == ` ` || c == `\t` || c == `\n` {
-			if in_word {
-				n++
-				in_word = false
-			}
-		} else {
-			in_word = true
-		}
-	}
-	if in_word {
-		n++
-	}
-	return n
-}
-
-// reading_time returns minutes assuming 200 words/min, minimum 1.
-pub fn reading_time(src string) int {
-	w := word_count(src)
-	mins := w / 200
-	if mins < 1 {
-		return 1
-	}
-	return mins
+// reading_time returns the minutes needed to read `words` words, at 200 a minute
+// and with a minimum of 1.
+pub fn reading_time(words int) int {
+	return if words < 400 { 1 } else { words / 200 }
 }
