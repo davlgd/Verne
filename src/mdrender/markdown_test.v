@@ -302,6 +302,7 @@ fn test_lists() {
 		RenderCase{'number with a parenthesis', '1) a\n2) b', '<ol>\n<li>a</li>\n<li>b</li>\n</ol>\n'},
 		RenderCase{'plus as a bullet', '+ a\n+ b', '<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n'},
 		RenderCase{'number too long for a list', '1234567890. a', '<p>1234567890. a</p>\n'},
+		RenderCase{'text that starts like a quote', '1. >= a\nb\n2. c', '<ol>\n<li>&gt;= a\nb</li>\n<li>c</li>\n</ol>\n'},
 		RenderCase{'rule right after a list', '- a\n---\n', '<ul>\n<li>a</li>\n</ul>\n<hr>\n'},
 		RenderCase{'other kind of list', '- a\n2. b', '<ul>\n<li>a</li>\n</ul>\n<ol start="2">\n<li>b</li>\n</ol>\n'},
 		RenderCase{'three levels under a number, 2 spaces', '1. a\n  - b\n    - c', '<ol>\n<li>a\n<ul>\n<li>b\n<ul>\n<li>c</li>\n</ul>\n</li>\n</ul>\n</li>\n</ol>\n'},
@@ -408,9 +409,10 @@ fn test_toc_and_plain_follow_every_code_block() {
 	assert table_of_contents('a\n2. ## b') == ''
 	assert table_of_contents('1. a\n  - ```sh\n    ## comment\n    ```\n') == ''
 	// Lines that look like a fence without being one.
-	for text in ['<div>\n## a\n</div>\n\n## Install', 'a\n| b |\n| --- |\n    ```\n\n## Install',
-		'a\n    ```\n\n## Install', '<pre>\n```\n</pre>\n\n## Install',
-		'- <pre>\n  ```\n  </pre>\n\n## Install', '- a\n      ```\n\n## Install', 'a\n2. ```\n\n## Install'] {
+	for text in ['>90% a\n    ```\n\n## Install', '<div>\n## a\n</div>\n\n## Install',
+		'a\n| b |\n| --- |\n    ```\n\n## Install', 'a\n    ```\n\n## Install',
+		'<pre>\n```\n</pre>\n\n## Install', '- <pre>\n  ```\n  </pre>\n\n## Install',
+		'- a\n      ```\n\n## Install', 'a\n2. ```\n\n## Install'] {
 		assert render_default(text).contains('<h2 id="install">'), text
 		assert table_of_contents(text).count('<li>') == 1, text
 		assert plain(text).ends_with(' Install'), plain(text)
