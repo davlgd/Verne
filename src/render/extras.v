@@ -236,7 +236,8 @@ fn rss_summary(p &content.Page) string {
 
 // containers are the elements that can hold paragraphs.
 const containers = ['ul', 'ol', 'dl', 'blockquote', 'div', 'details', 'section', 'article', 'aside',
-	'figure', 'header', 'footer', 'main', 'nav', 'table', 'center']
+	'figure', 'header', 'footer', 'main', 'nav', 'table', 'center', 'address', 'dialog', 'fieldset',
+	'form', 'menu']
 
 // summary_html returns the start of a page: up to its second paragraph, or to
 // the end of the containers that hold it, so that none is left open.
@@ -253,7 +254,7 @@ fn summary_html(html string) string {
 		for end < html.len && html[end] !in [` `, `>`, `<`, `\n`] {
 			end++
 		}
-		tag := html[i + 1..end]
+		tag := html[i + 1..end].to_lower()
 		i = end
 		if tag in containers {
 			depth++
@@ -291,8 +292,12 @@ fn encode_non_ascii(url string) string {
 	if url.is_ascii() {
 		return url
 	}
+	// A host is encoded with punycode, not with percents: leave it as configured.
+	host := if sep := url.index('://') { sep + 3 } else { 0 }
+	path := url.index_after('/', host) or { url.len }
 	mut out := strings.new_builder(url.len * 2)
-	for c in url {
+	out.write_string(url[..path])
+	for c in url[path..] {
 		if c < 0x80 {
 			out.write_u8(c)
 		} else {
@@ -390,7 +395,7 @@ fn (r &Renderer) synth_term_page(term string, pages []&content.Page) &content.Pa
 		base_filename: slug
 		is_section:    true
 		rel_permalink: '/tags/' + slug + '/'
-		permalink:     encode_non_ascii(r.cfg.base_url.trim_right('/') + '/tags/' + slug + '/')
+		permalink:     r.cfg.base_url.trim_right('/') + '/tags/' + slug + '/'
 		pages_in:      pages.clone()
 		params:        params
 	}

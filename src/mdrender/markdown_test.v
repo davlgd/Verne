@@ -390,6 +390,11 @@ fn test_toc_and_plain_follow_every_code_block() {
 	for closed in ['- ```sh\n\tmake\n\t```\n\n  ## Install', '* * *\n\n  ```sh\nmake\n  ```\n\n## Install'] {
 		assert table_of_contents(closed).contains('Install'), closed
 	}
+	for heading in ['1. ## Setup', '- - ## Setup', '- a\n\n  ## Setup', '- a\n  1. ## Setup'] {
+		assert table_of_contents(heading).contains('<a href="#setup">Setup</a>'), heading
+		assert !plain(heading).contains('#'), plain(heading)
+	}
+	assert table_of_contents('a\n2. ## b') == ''
 	// Lines that look like a fence without being one.
 	for text in ['<div>\n## a\n</div>\n\n## Install', 'a\n| b |\n| --- |\n    ```\n\n## Install',
 		'a\n    ```\n\n## Install', '<pre>\n```\n</pre>\n\n## Install',

@@ -53,9 +53,9 @@ fn check_tag_slugs(buckets map[string][]&Page) ! {
 		}
 		if other := by_slug[slug] {
 			first := unsafe { buckets[other] }
-			if tag.runes().any(template.is_combining_accent(it)) != other.runes().any(template.is_combining_accent(it))
+			if template.is_decomposed(tag) != template.is_decomposed(other)
 				&& !tag.is_ascii() && !other.is_ascii() {
-				return error('tags "${other}" (${first[0].source_path}) and "${tag}" (${pages[0].source_path}) would both be written to /tags/${slug}/: their accents are not encoded the same way, copy one of them over the other')
+				return error('tags "${other}" (${first[0].source_path}) and "${tag}" (${pages[0].source_path}) would both be written to /tags/${slug}/: their letters are not encoded the same way, copy one of them over the other')
 			}
 			return error('tags "${other}" (${first[0].source_path}) and "${tag}" (${pages[0].source_path}) would both be written to /tags/${slug}/: use the same spelling, or rename one of them')
 		}
