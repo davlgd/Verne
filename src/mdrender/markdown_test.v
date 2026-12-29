@@ -1,5 +1,7 @@
 module mdrender
 
+import highlight
+
 fn render_default(src string) string {
 	return render(src, Options{})
 }
@@ -222,4 +224,11 @@ fn test_multiple_blocks() {
 	assert got.contains('<p>Intro.</p>')
 	assert got.contains('<h2 id="sub">Sub')
 	assert got.contains('<ul>')
+}
+
+fn test_batched_code_blocks_render_the_same_once_filled() {
+	src := '```bash\necho 1\n```\n\n> ```v\n> fn f() {}\n> ```\n\n- item\n\n  ```python\n  x = 1\n  ```\n\n```\nplain\n```\n'
+	mut batch := &highlight.Batch{}
+	html := render(src, Options{ batch: batch })
+	assert highlight.fill(html, batch.run(highlight.Options{})) == render(src, Options{})
 }

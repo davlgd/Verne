@@ -24,6 +24,10 @@ pub:
 	tab_width  int = 2
 }
 
+// What chroma opens every highlighted block with. Code is HTML-escaped, so it
+// cannot occur inside one.
+const chroma_pre = '<pre class="chroma">'
+
 pub struct VerifyResult {
 pub:
 	found    bool
@@ -114,6 +118,16 @@ pub fn run(code string, lang string, opts Options) !string {
 	if !valid_lang(lang) {
 		return fallback(code, lang)
 	}
+	out, code_status := exec_argv(path, chroma_args(lang, opts), code) or {
+		return fallback(code, lang)
+	}
+	if code_status != 0 {
+		return fallback(code, lang)
+	}
+	return decorate(out, lang)
+}
+
+fn chroma_args(lang string, opts Options) []string {
 	mut args := ['--html', '--html-only', '--lexer=${lang}', '--formatter=html',
 		'--style=${opts.style}']
 	if opts.no_classes {
@@ -122,16 +136,18 @@ pub fn run(code string, lang string, opts Options) !string {
 	if opts.line_nos {
 		args << '--html-lines'
 	}
-	out, code_status := exec_argv(path, args, code) or { return fallback(code, lang) }
-	if code_status != 0 {
-		return fallback(code, lang)
-	}
-	body := out.trim_right('\n')
+	return args
+}
+
+// decorate turns the HTML chroma emitted for one block into the markup themes
+// target.
+fn decorate(chroma_html string, lang string) string {
+	body := chroma_html.trim_right('\n')
 	// chroma emits `<pre class="chroma">…<code>…</code></pre>`; we decorate
 	// the `<pre>` with `tabindex="0"`, attach `class="language-X"
 	// data-lang="X"` to the bare `<code>`, and wrap the block in
 	// `<div class="highlight">` so theme CSS can target it.
-	mut decorated := body.replace_once('<pre class="chroma">', '<pre tabindex="0" class="chroma">')
+	mut decorated := body.replace_once(chroma_pre, '<pre tabindex="0" class="chroma">')
 	lang_attrs := ' class="language-${escape_attr(lang)}" data-lang="${escape_attr(lang)}"'
 	decorated = decorated.replace_once('<code>', '<code${lang_attrs}>')
 	return '<div class="highlight">' + decorated + '</div>'

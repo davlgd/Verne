@@ -7,6 +7,7 @@ import os
 import time
 import x.json2
 import config
+import highlight
 import remote
 
 @[heap]
@@ -93,7 +94,12 @@ pub fn build_site(cfg config.Config) !&Site {
 	if !os.exists(content_dir) {
 		return error('site: missing `content/` directory at ${root}')
 	}
-	site.walk(content_dir, '')!
+	mut batch := &highlight.Batch{}
+	site.walk(content_dir, '', mut batch)!
+	blocks := batch.run(highlight.Options{})
+	for mut p in site.pages {
+		p.body_html = highlight.fill(p.body_html, blocks)
+	}
 	site.ensure_home()
 	site.regular_pages = site.pages.filter(!it.is_section && !it.is_home)
 	site.compute_permalinks()
@@ -512,19 +518,19 @@ fn flatten_summary(entries []config.SummaryEntry, mut out map[string]int, start 
 	return idx
 }
 
-fn (mut s Site) walk(dir string, section string) ! {
+fn (mut s Site) walk(dir string, section string, mut batch highlight.Batch) ! {
 	for entry in os.ls(dir)! {
 		full := os.join_path(dir, entry)
 		if os.is_dir(full) {
 			next_section := if section == '' { entry } else { section + '/' + entry }
-			s.walk(full, next_section)!
+			s.walk(full, next_section, mut batch)!
 			continue
 		}
 		if !entry.ends_with('.md') {
 			continue
 		}
 		date_keys := s.cfg.frontmatter_map['date']
-		page := load_page(s.cfg.root, full, section, date_keys, s.cfg.base_url) or {
+		page := load_page(s.cfg.root, full, section, date_keys, s.cfg.base_url, batch) or {
 			return error('site: ${err}')
 		}
 		s.pages << page

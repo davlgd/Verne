@@ -46,7 +46,7 @@ DSL spec does not require it, do not implement it. Add a TODO instead.
   ```
   cli (src/main.v) → config, content, highlight, meta, render
   render           → assets, config, content, mdrender, template, yaml
-  content          → config, frontmatter, mdrender, meta, remote, template, yaml
+  content          → config, frontmatter, highlight, mdrender, meta, remote, template, yaml
   mdrender         → highlight
   config, frontmatter → yaml
   ```

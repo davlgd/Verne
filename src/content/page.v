@@ -6,6 +6,7 @@ module content
 import os
 import time
 import frontmatter
+import highlight
 import mdrender
 import yaml
 
@@ -45,8 +46,9 @@ pub mut:
 }
 
 // load_page reads a Markdown file from disk, parses its YAML frontmatter,
-// renders the body to HTML, and returns the populated Page.
-pub fn load_page(root string, abs_path string, section string, frontmatter_date_keys []string, base_url string) !&Page {
+// renders the body to HTML, and returns the populated Page. Its code blocks are
+// queued in `batch`: `body_html` is complete once `highlight.fill` has run on it.
+pub fn load_page(root string, abs_path string, section string, frontmatter_date_keys []string, base_url string, batch &highlight.Batch) !&Page {
 	raw := os.read_file(abs_path)!
 	doc := frontmatter.parse(raw) or { return error('${abs_path}: ${err}') }
 	mut p := &Page{
@@ -115,7 +117,7 @@ pub fn load_page(root string, abs_path string, section string, frontmatter_date_
 			p.last_mod = t
 		}
 	}
-	p.body_html = mdrender.render(p.body_md, mdrender.Options{})
+	p.body_html = mdrender.render(p.body_md, mdrender.Options{ batch: batch })
 	p.base_url_abs = base_url
 	p.toc = mdrender.table_of_contents(p.body_md)
 	p.plain = mdrender.plain(p.body_md)
