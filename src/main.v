@@ -122,7 +122,7 @@ Existing files are left alone; only --force rewrites verne.yaml.'
 		name:           'build'
 		args:           '[DIR] [flags]'
 		summary:        'render the site into <DIR>/public/'
-		about:          'Renders every page under content/ into <DIR>/public/, together with the
+		about:          'Renders the pages under content/ into <DIR>/public/, together with the
 fingerprinted CSS/JS bundles, the static/ files, 404.html, the sitemap,
 the RSS feed and the llms.txt outputs. The output directory is wiped
 first, so a renamed page leaves nothing stale behind. Needs `chroma` on
@@ -355,8 +355,7 @@ fn cmd_build(args []string) ! {
 	mut cfg := load_cfg(dir, config_file)!
 	cfg.include_drafts = drafts
 	if base_url != '' {
-		config.validate_base_url(base_url)!
-		cfg.base_url = base_url
+		cfg.base_url = config.clean_base_url(base_url)!
 	}
 	if output_dir != '' {
 		cfg.output_dir = resolve_output_dir(output_dir, cfg.root)
@@ -365,7 +364,7 @@ fn cmd_build(args []string) ! {
 		cfg.output_dir = os.join_path(cfg.root, 'public')
 	}
 	render.assert_output_under_root(cfg.output_dir, cfg.root)!
-	build_once(cfg)!
+	println(build_once(cfg)!)
 }
 
 fn cmd_init(args []string) ! {
@@ -1509,97 +1508,13 @@ fn cmd_clean(args []string) ! {
 }
 
 fn cmd_server(args []string) ! {
-	mut port := 1313
-	mut dir := ''
-	mut config_file := ''
-	mut base_url := ''
-	mut output_dir := ''
-	mut drafts := false
-	mut open_browser := false
-	mut watch := true
-	mut i := 0
-	for i < args.len {
-		a := args[i]
-		match a {
-			'-p', '--port' {
-				i++
-				if i >= args.len {
-					return error('server: ${a} requires a value')
-				}
-				raw := args[i]
-				port = parse_port(raw) or {
-					return error('server: ${a} expects a port number 1..65535, got `${raw}`')
-				}
-			}
-			'--open' {
-				open_browser = true
-			}
-			'--no-watch' {
-				watch = false
-			}
-			'-c', '--config' {
-				i++
-				if i >= args.len {
-					return error('server: ${a} requires a value')
-				}
-				config_file = args[i]
-			}
-			'-r', '--root' {
-				i++
-				if i >= args.len {
-					return error('server: ${a} requires a value')
-				}
-				if dir != '' {
-					return error('server: ${a} conflicts with positional DIR')
-				}
-				dir = args[i]
-			}
-			'-u', '--base-url' {
-				i++
-				if i >= args.len {
-					return error('server: ${a} requires a value')
-				}
-				base_url = args[i]
-			}
-			'-o', '--output-dir' {
-				i++
-				if i >= args.len {
-					return error('server: ${a} requires a value')
-				}
-				output_dir = args[i]
-			}
-			'-D', '--drafts' {
-				drafts = true
-			}
-			else {
-				if a.starts_with('-') {
-					return error('server: unknown flag `${a}`')
-				}
-				if dir != '' {
-					return error('server: unexpected argument `${a}`')
-				}
-				dir = a
-			}
-		}
-
-		i++
-	}
-	if config_file != '' && dir != '' {
-		return error('server: -c/--config and DIR/-r are mutually exclusive (the config file pins its own root)')
-	}
-	opts := ServerOptions{
-		dir:         dir
-		config_file: config_file
-		base_url:    base_url
-		output_dir:  output_dir
-		drafts:      drafts
-	}
+	opts := parse_server_args(args)!
 	cfg := resolve_server_cfg(opts)!
 	highlight.ensure_available()!
-	build_once(cfg)!
-	addr := '127.0.0.1:${port}'
+	println(build_once(cfg)!)
+	addr := '127.0.0.1:${opts.port}'
 	listener := net.listen_tcp(.ip, addr) or {
-		return error('server: cannot bind ${addr} (${err.msg()}) — is port ${port} already in use?')
+		return error('server: cannot bind ${addr} (${err.msg()}) — is port ${opts.port} already in use?')
 	}
 	url := 'http://${addr}/'
 	println('Serving ${cfg.output_dir} on ${url}')
@@ -1608,7 +1523,7 @@ fn cmd_server(args []string) ! {
 	mut handler := FileHandler{
 		root: cfg.output_dir
 	}
-	if watch {
+	if !opts.no_watch {
 		live := &LiveReload{}
 		spawn watch_loop(opts, cfg, os.executable(), live)
 		handler = FileHandler{
@@ -1617,7 +1532,7 @@ fn cmd_server(args []string) ! {
 		}
 		println('Watching for changes — saved edits rebuild and reload the page')
 	}
-	if open_browser {
+	if opts.open_browser {
 		// Some openers only return once the browser is closed.
 		spawn open_url(url)
 	}
@@ -1630,15 +1545,95 @@ fn cmd_server(args []string) ! {
 	server.listen_and_serve()
 }
 
+// parse_server_args reads the command line of `verne server`.
+fn parse_server_args(args []string) !ServerOptions {
+	mut opts := ServerOptions{}
+	mut i := 0
+	for i < args.len {
+		a := args[i]
+		match a {
+			'-p', '--port' {
+				i++
+				if i >= args.len {
+					return error('server: ${a} requires a value')
+				}
+				raw := args[i]
+				opts.port = parse_port(raw) or {
+					return error('server: ${a} expects a port number 1..65535, got `${raw}`')
+				}
+			}
+			'--open' {
+				opts.open_browser = true
+			}
+			'--no-watch' {
+				opts.no_watch = true
+			}
+			'-c', '--config' {
+				i++
+				if i >= args.len {
+					return error('server: ${a} requires a value')
+				}
+				opts.config_file = args[i]
+			}
+			'-r', '--root' {
+				i++
+				if i >= args.len {
+					return error('server: ${a} requires a value')
+				}
+				if opts.dir != '' {
+					return error('server: ${a} conflicts with positional DIR')
+				}
+				opts.dir = args[i]
+			}
+			'-u', '--base-url' {
+				i++
+				if i >= args.len {
+					return error('server: ${a} requires a value')
+				}
+				opts.base_url = args[i]
+			}
+			'-o', '--output-dir' {
+				i++
+				if i >= args.len {
+					return error('server: ${a} requires a value')
+				}
+				opts.output_dir = args[i]
+			}
+			'-D', '--drafts' {
+				opts.drafts = true
+			}
+			else {
+				if a.starts_with('-') {
+					return error('server: unknown flag `${a}`')
+				}
+				if opts.dir != '' {
+					return error('server: unexpected argument `${a}`')
+				}
+				opts.dir = a
+			}
+		}
+
+		i++
+	}
+	if opts.config_file != '' && opts.dir != '' {
+		return error('server: -c/--config and DIR/-r are mutually exclusive (the config file pins its own root)')
+	}
+	return opts
+}
+
 // ServerOptions is what `verne server` read from the command line. The
 // watcher keeps it so every rebuild gets the same command line and re-reads
 // the config — editing verne.yaml is a source change like any other.
 struct ServerOptions {
-	dir         string
-	config_file string
-	base_url    string
-	output_dir  string
-	drafts      bool
+mut:
+	dir          string
+	config_file  string
+	base_url     string
+	output_dir   string
+	drafts       bool
+	port         int = 1313
+	open_browser bool
+	no_watch     bool
 }
 
 // resolve_server_cfg loads the config for a `verne server` run and applies
@@ -1648,8 +1643,7 @@ fn resolve_server_cfg(opts ServerOptions) !config.Config {
 	mut cfg := load_cfg(opts.dir, opts.config_file)!
 	cfg.include_drafts = opts.drafts
 	if opts.base_url != '' {
-		config.validate_base_url(opts.base_url)!
-		cfg.base_url = opts.base_url
+		cfg.base_url = config.clean_base_url(opts.base_url)!
 	}
 	if opts.output_dir != '' {
 		cfg.output_dir = resolve_output_dir(opts.output_dir, cfg.root)
@@ -1663,12 +1657,24 @@ fn resolve_server_cfg(opts ServerOptions) !config.Config {
 
 const warning_prefix = 'verne: warning: '
 
-fn load_site(cfg config.Config) !&content.Site {
+// load_site hands each warning to `warn`.
+fn load_site(cfg config.Config, warn fn (string)) !&content.Site {
+	// Before the build: a misspelt key is often what makes it fail.
+	for warning in cfg.warnings {
+		warn(warning)
+	}
+	if warning := cfg.base_url_warning() {
+		warn(warning)
+	}
 	site := content.build_site(cfg)!
 	for warning in site.warnings {
-		eprintln(warning_line(warning))
+		warn(warning)
 	}
 	return site
+}
+
+fn print_warning(warning string) {
+	eprintln(warning_line(warning))
 }
 
 // warning_line puts a warning on one line: split_output knows it by its start.
@@ -1676,17 +1682,16 @@ fn warning_line(warning string) string {
 	return warning_prefix + warning.split_into_lines().map(it.trim_space()).join(' ')
 }
 
-// build_once renders the whole site and reports what it did.
-fn build_once(cfg config.Config) ! {
+// build_once renders the whole site and returns a report of what it did.
+fn build_once(cfg config.Config) !string {
 	t_start := time.now()
-	site := load_site(cfg)!
+	site := load_site(cfg, print_warning)!
 	mut renderer := render.new(cfg, site)!
 	count := renderer.build()!
 	dur := time.now() - t_start
-	println('Built ${count} pages in ${dur.milliseconds()}ms → ${os.real_path(cfg.output_dir)}/')
-	if note := left_out_note(site.drafts, site.scheduled) {
-		println(note)
-	}
+	report := 'Built ${count} pages in ${dur.milliseconds()}ms → ${os.real_path(cfg.output_dir)}/'
+	note := left_out_note(site.drafts, site.scheduled) or { return report }
+	return report + '\n' + note
 }
 
 const left_out_prefix = 'Left out '

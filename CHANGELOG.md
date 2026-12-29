@@ -21,8 +21,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Builds of sites with many code blocks are much faster: the code blocks of
   all pages are now highlighted with one `chroma` process per language (per
   500 blocks) instead of one process per block, and up to 8 processes at a
-  time (#33). The `markdownify` filter
-  still starts one process per block. The HTML is unchanged.
+  time (#33). The `markdownify` filter still starts one process per block.
+  The HTML is unchanged.
+- The build warns about the unknown keys of `verne.yaml`, with the known key
+  that looks like them (`baseUrl` → `baseURL`), and about taxonomies other
+  than `tags`. It also warns when `baseURL` is missing (#34), or has a path,
+  because a site must be served from the root of a domain (#29).
+- A `baseURL` with a `?` or a `#` stops the build: it gave broken addresses.
+- The build stops when `frontmatter`, `llms`, `params`, `permalinks` or
+  `taxonomies` is not a map in `verne.yaml`, such as `llms: false`. The
+  setting used to be ignored.
+- `enableEmoji` is no longer a key of `verne.yaml`: it was documented but did
+  nothing. Type the emoji itself (#26).
 - A NUL character in a Markdown source is now rendered as U+FFFD, as
   CommonMark requires.
 - A page whose date cannot be read now stops the build, with the file, the
@@ -84,6 +94,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `baseURL` without its trailing slash no longer gives broken addresses in
+  the feeds and in `robots.txt`: the slash is added, also in
+  `site.base_url`.
 - Emphasis follows the rules of CommonMark: an underscore inside a word is
   text (`snake_case_name`), and nested or adjacent `*`, `**` and `***` are
   matched as expected (#18).

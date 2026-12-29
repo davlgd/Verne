@@ -2,16 +2,24 @@
 // project root. The schema is a small superset of common SSG keys: `title`,
 // `base_url`, `theme`, `taxonomies`, `permalinks`, `params`, plus two
 // book-shaped extras — `summary` (the explicit table of contents) and
-// `edit_url` (a per-page edit-on-VCS link template). Unknown keys are kept
-// verbatim under `params` so templates can read them via `site.params.foo`.
+// `edit_url` (a per-page edit-on-VCS link template). Unknown keys are ignored
+// with a warning: the values meant for templates go under `params`.
 module config
 
 import os
+import strings
 import yaml
 
 // Maximum nesting depth of `summary:`. Bounded to keep the recursive parser
 // out of pathological stack growth on malformed input.
 const max_summary_depth = 16
+
+// Keys kept for later: accepted, without effect.
+const reserved_keys = ['markup', 'outputs', 'security']
+
+// The other keys that parse_config reads.
+const known_keys = ['title', 'baseURL', 'locale', 'theme', 'enableRobotsTXT', 'holdFuturePages',
+	'llms', 'frontmatter', 'permalinks', 'taxonomies', 'params', 'summary', 'edit_url']
 
 // SummaryEntry is one row of the optional `summary:` list — the explicit,
 // ordered table of contents that drives both the sidebar and the in-section
@@ -38,7 +46,6 @@ pub mut:
 	title           string
 	theme           string
 	enable_robots   bool = true
-	enable_emoji    bool
 	hold_future     bool // leave out the pages dated in the future
 	include_drafts  bool // set by `--drafts`, which also includes the pages held back
 	llms_enabled    bool = true // emit /llms.txt, /llms-full.txt and per-page .html.md twins
@@ -50,14 +57,15 @@ pub mut:
 	params          map[string]yaml.Value
 	security        map[string]yaml.Value
 	summary         []SummaryEntry
-	edit_url        string // template URL with `{path}` placeholder, or empty
-	source_path     string // resolved path to the loaded config file
-	root            string // project root directory
-	output_dir      string // override for ${root}/public; empty = default
+	edit_url        string   // template URL with `{path}` placeholder, or empty
+	source_path     string   // resolved path to the loaded config file
+	root            string   // project root directory
+	output_dir      string   // override for ${root}/public; empty = default
+	warnings        []string // for the author, printed by the CLI
 }
 
 // load reads `verne.yaml` (or `.yml`) from `root` and returns the parsed
-// config. Unknown keys are kept verbatim under `params`.
+// config.
 pub fn load(root string) !Config {
 	candidates := ['verne.yaml', 'verne.yml']
 	mut path := ''
@@ -93,12 +101,40 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 		source_path: path
 		root:        root
 	}
+	file := os.file_name(path)
+	for key in doc.keys().filter(it !in known_keys && it !in reserved_keys) {
+		cfg.warnings << '${file}: unknown key `${key}`, ' + if known := closest_key(key) {
+			'did you mean `${known}`?'
+		} else {
+			'ignored (values for the theme go under `params:`)'
+		}
+	}
+	for key, example in {
+		'frontmatter': 'date: [pubDatetime]'
+		'llms':        'enabled: false'
+		'params':      'tagline: Hello'
+		'permalinks':  'posts: /:slug/'
+		'taxonomies':  'tag: tags'
+	} {
+		v := doc[key] or { continue }
+		if v !is map[string]yaml.Value && v.text_or('-') != '' {
+			return error('config: `${key}` must be a map, such as `${example}` (${path})')
+		}
+	}
+	for key, used in {
+		'frontmatter': 'date'
+		'llms':        'enabled'
+	} {
+		m := (doc[key] or { continue }).as_map() or { continue }
+		for k in m.keys().filter(it != used) {
+			cfg.warnings << '${file}: unknown key `${key}.${k}`, only `${key}.${used}` is used'
+		}
+	}
 	if v := doc['baseURL'] {
 		raw := v.setting() or { return error('config: `baseURL` ${err} (${path})') }
 		if raw != '' {
-			validate_base_url(raw) or { return error('config: ${err} (${path})') }
+			cfg.base_url = clean_base_url(raw) or { return error('config: ${err} (${path})') }
 		}
-		cfg.base_url = raw
 	}
 	if v := doc['locale'] {
 		cfg.locale = v.text() or { return error('config: `locale` ${err} (${path})') }
@@ -115,11 +151,8 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 	if v := doc['holdFuturePages'] {
 		// A page published too early cannot be taken back: refuse a doubtful value.
 		cfg.hold_future = v.as_bool() or {
-			return error('`holdFuturePages` must be true or false')
+			return error('config: `holdFuturePages` must be true or false (${path})')
 		}
-	}
-	if v := doc['enableEmoji'] {
-		cfg.enable_emoji = bool_of(v)
 	}
 	if v := doc['llms'] {
 		if m := v.as_map() {
@@ -162,6 +195,9 @@ fn parse_config(doc map[string]yaml.Value, path string, root string) !Config {
 			for k, lv in m {
 				cfg.taxonomies[k] = lv.setting() or {
 					return error('config: `taxonomies.${k}` ${err} (${path})')
+				}
+				if cfg.taxonomies[k] !in ['', 'tags'] {
+					cfg.warnings << '${file}: the taxonomy `${k}: ${lv.text_or('')}` is ignored, only `tag: tags` is supported'
 				}
 			}
 		}
@@ -246,6 +282,36 @@ fn check_params(params map[string]yaml.Value) ! {
 	}
 }
 
+// closest_key returns the known key that `key` probably stands for.
+fn closest_key(key string) ?string {
+	plain := fn (s string) string {
+		return s.to_lower().replace_each(['_', '', '-', ''])
+	}
+	for known in known_keys {
+		// A single difference, or two in a long name, is a typo. Between short
+		// names, two differences make another word: `parts` is not `params`.
+		allowed := if known.len < 8 { 1 } else { 2 }
+		if strings.levenshtein_distance(plain(key), plain(known)) <= allowed
+			|| (key.len > 5 && plain(known).starts_with(plain(key))) {
+			return known
+		}
+	}
+	return none
+}
+
+// base_url_warning tells why the addresses of the site will not work, if so. The
+// caller asks once `--base-url` had its say.
+pub fn (c &Config) base_url_warning() ?string {
+	if c.base_url == '' {
+		return '`baseURL` is not set: the sitemap, the feeds and `absurl` need it to write full addresses'
+	}
+	path := c.base_url.all_after('://').all_after_first('/').trim('/')
+	if path != '' {
+		return '`baseURL` has a path (`/${path}/`): Verne only supports sites at the root of a domain, so styles and links will be broken'
+	}
+	return none
+}
+
 // number_summary walks a parsed summary and assigns hierarchical chapter
 // numbers (`1`, `1.1`, `2`, `2.1.1`). At the top level, leaves that appear
 // before the first header are treated as front-matter (Welcome / Title
@@ -317,13 +383,15 @@ fn parse_summary(list []yaml.Value, depth int) ![]SummaryEntry {
 	return out
 }
 
-// validate_base_url enforces that `baseURL` is an explicit http(s):// URL —
+// clean_base_url returns `baseURL` with the trailing slash that every use of it
+// expects. It enforces that `baseURL` is an explicit http(s):// URL —
 // the value ends up concatenated into RSS `<link>` elements, JSON-LD `url`
 // fields, sitemap entries, and `<a href>` attributes. A `javascript:` or
 // site-relative value would yield broken or hostile output. Compares the
 // scheme case-insensitively and requires at least one authority byte after
-// it; rejects ASCII bytes that break HTML attribute contexts.
-pub fn validate_base_url(url string) ! {
+// it; rejects ASCII bytes that break HTML attribute contexts, and the `?` or `#`
+// after which nothing can be appended.
+pub fn clean_base_url(url string) !string {
 	lower := url.to_lower()
 	scheme_len := if lower.starts_with('https://') {
 		8
@@ -339,10 +407,11 @@ pub fn validate_base_url(url string) ! {
 		return error('baseURL: refusing `${url}` — missing authority after scheme')
 	}
 	for i, c in url {
-		if c < 0x20 || c == `"` || c == `'` || c == `<` || c == `>` || c == `\`` || c == ` ` {
+		if c < 0x20 || c in [`"`, `'`, `<`, `>`, `\``, ` `, `?`, `#`] {
 			return error('baseURL: refusing `${url}` — invalid character at byte offset ${i}')
 		}
 	}
+	return url.trim_right('/') + '/'
 }
 
 // validate_url_scheme rejects pseudo-schemes that turn an `<a href>` into a

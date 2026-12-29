@@ -75,6 +75,17 @@ fn test_run_files_highlights_a_group_without_falling_back() {
 	assert os.ls(test_work_dir)! == [], 'the files must be removed'
 }
 
+fn test_cut_forgets_the_last_blocks() {
+	mut batch := Batch{}
+	kept := batch.add('kept', 'nosuchlang')
+	assert batch.len() == 1
+	batch.add('gone', 'nosuchlang')
+	batch.cut(1)
+	html := kept + batch.add('next', 'nosuchlang')
+	got := fill(html, batch.run(Options{}, site_root))
+	assert batch.len() == 2 && got.contains('kept') && got.contains('next') && !got.contains('gone')
+}
+
 fn test_batch_keeps_the_order_past_one_process() {
 	mut batch := Batch{}
 	for i in 0 .. max_files_per_run + 2 {

@@ -1,6 +1,7 @@
 module content
 
 import config
+import highlight
 import os
 import template
 import time
@@ -289,6 +290,14 @@ fn test_build_site_puts_every_code_block_in_its_page() {
 	for name in ['alpha', 'beta'] {
 		os.write_file(os.join_path(root, 'content', 'posts', '${name}.md'), '---\ntitle: ${name}\n---\n\n```bash\n${name}code\n```\n')!
 	}
+	// The blocks of a page left out are forgotten, wherever it comes.
+	for name in ['a', 'b', 'c'] {
+		os.write_file(os.join_path(root, 'content', 'posts', '${name}.md'), '---\ndraft: true\n---\n\n```bash\n${name}\n```\n\n```sh\n${name}\n```\n')!
+	}
+	mut batch := &highlight.Batch{}
+	mut walked := &Site{}
+	walked.walk(os.join_path(root, 'content'), '', mut batch)!
+	assert walked.drafts == 3 && batch.len() == 2
 	site := build_site(config.Config{ root: root })!
 	mut checked := 0
 	for p in site.pages {
@@ -302,6 +311,21 @@ fn test_build_site_puts_every_code_block_in_its_page() {
 		checked++
 	}
 	assert checked == 2
+}
+
+fn test_the_pages_of_a_build_are_held_by_the_same_clock() {
+	started := time.unix(1_000_000_000)
+	mut site := Site{
+		cfg:     config.Config{
+			hold_future: true
+		}
+		started: started
+	}
+	assert site.is_published(&Page{ date: started })
+	assert site.is_published(&Page{})
+	assert site.scheduled == 0
+	assert !site.is_published(&Page{ date: started.add_seconds(1) })
+	assert site.scheduled == 1
 }
 
 fn test_build_site_replaces_nul_everywhere() {
@@ -476,6 +500,13 @@ fn test_jsonld_texts_that_look_like_a_boolean() {
 	assert !jsonld.contains('false'), jsonld
 	post := build_jsonld(&Page{ section: 'posts' }, site)
 	assert !post.contains('"image"'), post
+}
+
+fn test_footer_links_that_are_false_are_not_set() {
+	cfg := config.Config{
+		params: yaml.parse('socials: {github: no, gitlab: false, x: "https://x.com/a"}')!
+	}
+	assert compute_footer_socials(cfg).map(it.url) == ['https://x.com/a']
 }
 
 fn test_an_image_that_is_false_is_not_set() {
