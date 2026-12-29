@@ -9,11 +9,10 @@ import strings
 // slugify turns a name into a lowercase URL path segment (`Été 2026` →
 // `ete-2026`, `C++` → `cplusplus`), or '' when it has no letter or digit.
 pub fn slugify(s string) string {
-	runes := s.runes()
+	runes := compose(s.runes().map(it.to_lower()))
 	mut out := strings.new_builder(s.len)
 	mut dash := false
-	for i, original in runes {
-		r := original.to_lower()
+	for i, r in runes {
 		if r in [`-`, `_`] || utf8.is_space(r) {
 			dash = out.len > 0
 			continue
@@ -29,6 +28,56 @@ pub fn slugify(s string) string {
 		out.write_string(part)
 	}
 	return out.str()
+}
+
+// compositions lists Cyrillic and Greek letters after the letter and the accent
+// they can also be written with. Latin letters are not here: they lose their accent.
+const compositions = [
+	['\u0300', 'еѐиѝ'],
+	['\u0301', 'гѓкќαάεέηήιίοόυύωώϊΐϋΰ'],
+	['\u0304', 'иӣуӯ'],
+	['\u0306', 'ийуўжӂ'],
+	['\u0308', 'еёіїаӓжӝзӟиӥоӧуӱчӵыӹэӭιϊυϋ'],
+]
+
+// compose joins the accents that are characters of their own to the letter before
+// them, so that both ways to write `й` lead to the same address.
+fn compose(runes []rune) []rune {
+	if !runes.any(is_combining_accent(it)) {
+		return runes
+	}
+	mut out := []rune{cap: runes.len}
+	for r in runes {
+		if is_combining_accent(r) && out.len > 0 {
+			if composed := composition(out.last(), r) {
+				out[out.len - 1] = composed
+				continue
+			}
+		}
+		out << r
+	}
+	return out
+}
+
+fn composition(letter rune, accent rune) ?rune {
+	for entry in compositions {
+		if entry[0].runes()[0] != accent {
+			continue
+		}
+		pairs := entry[1].runes()
+		for i := 0; i < pairs.len; i += 2 {
+			if pairs[i] == letter {
+				return pairs[i + 1]
+			}
+		}
+	}
+	return none
+}
+
+// is_combining_accent reports whether `r` is an accent added to the letter before
+// it, as some editors write them: `e` then U+0301 rather than `é`.
+pub fn is_combining_accent(r rune) bool {
+	return r >= 0x300 && r <= 0x36f
 }
 
 fn slug_part(runes []rune, i int, r rune) string {
@@ -72,7 +121,7 @@ fn is_alnum(r rune) bool {
 // variation selectors, byte order mark, replacement character and emoji.
 fn is_slug_noise(r rune) bool {
 	return (r >= 0x80 && r <= 0xbf && r != `µ`) || r in [rune(0xd7), 0xf7, 0xfeff, 0xfffd]
-		|| (r >= 0x300 && r <= 0x36f) || (r >= 0x2000 && r <= 0x2bff)
+		|| is_combining_accent(r) || (r >= 0x2000 && r <= 0x2bff)
 		|| (r >= 0xfe00 && r <= 0xfe0f) || (r >= 0x1f000 && r <= 0x1faff) || utf8.is_rune_global_punct(r)
 }
 

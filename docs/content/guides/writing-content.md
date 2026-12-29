@@ -66,8 +66,9 @@ Verne ships its own CommonMark renderer covering the common 90 %:
 - pipe tables (GFM syntax: header, separator, body)
 - raw HTML pass-through
 
-Not implemented: setext headings (`===` / `---` underlines) and
-reference-style links (`[text][ref]` + `[ref]: url`).
+Not implemented: setext headings (`===` / `---` underlines),
+reference-style links (`[text][ref]` + `[ref]: url`) and code blocks
+marked by indentation alone (use a fence).
 
 ## Code fences
 

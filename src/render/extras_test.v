@@ -64,11 +64,11 @@ fn write_site(root string, posts map[string]string) {
 	}
 }
 
-fn build(root string) ! {
+fn build(root string, base_url string) ! {
 	cfg := config.Config{
 		root:       root
 		theme:      't'
-		base_url:   'https://example.com/'
+		base_url:   base_url
 		taxonomies: {
 			'tag': 'tags'
 		}
@@ -87,7 +87,7 @@ fn test_tag_links_pages_feeds_and_sitemap_agree() {
 		'b':   'tags:\n  - blog\n  - 日本\n'
 		'été': ''
 	})
-	build(root)!
+	build(root, 'https://example.com/')!
 	public := os.join_path(root, 'public')
 	read := fn [public] (path string) string {
 		return os.read_file(os.join_path(public, path)) or { panic(err) }
@@ -112,10 +112,19 @@ fn test_tag_links_pages_feeds_and_sitemap_agree() {
 		assert read('tags/${dir}/index.xml').contains('<link>${url}</link>'), dir
 	}
 
+	build(root, 'https://example.com/café/')!
+	for path in ['sitemap.xml', 'robots.txt', 'index.xml', 'posts/index.xml', 'tags/index.xml',
+		'tags/blog/index.xml'] {
+		// Only the guids stay raw.
+		text := read(path).split_into_lines().filter(!it.contains('<guid>')).join('\n')
+		assert text.contains('https://example.com/caf%C3%A9/'), path
+		assert !text.contains('example.com/café/'), path
+	}
+
 	write_site(root, {
 		'bad': 'date: 02/01/2026\n'
 	})
-	build(root) or {
+	build(root, 'https://example.com/') or {
 		assert err.msg().contains('bad.md'), err.msg()
 		return
 	}

@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of them.
 - The table of contents and `page.plain` now follow code blocks that start on
   the same line as a list marker, or that hold another kind of fence.
+  Headings inside an HTML block, which the page shows as they are, are no
+  longer listed.
 - The summary of a page in the feeds no longer stops inside a list, a quote
   or an HTML container, and links to addresses with non-ASCII characters are encoded.
 - An indented code fence no longer keeps its own indentation in the code.

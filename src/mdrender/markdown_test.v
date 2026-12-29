@@ -390,6 +390,15 @@ fn test_toc_and_plain_follow_every_code_block() {
 	for closed in ['- ```sh\n\tmake\n\t```\n\n  ## Install', '* * *\n\n  ```sh\nmake\n  ```\n\n## Install'] {
 		assert table_of_contents(closed).contains('Install'), closed
 	}
+	// Lines that look like a fence without being one.
+	for text in ['<div>\n## a\n</div>\n\n## Install', 'a\n| b |\n| --- |\n    ```\n\n## Install',
+		'a\n    ```\n\n## Install', '<pre>\n```\n</pre>\n\n## Install',
+		'- <pre>\n  ```\n  </pre>\n\n## Install', '- a\n      ```\n\n## Install', 'a\n2. ```\n\n## Install'] {
+		assert render_default(text).contains('<h2 id="install">'), text
+		assert table_of_contents(text).count('<li>') == 1, text
+		assert plain(text).ends_with(' Install'), plain(text)
+	}
+	assert !table_of_contents('  <kbd>K</kbd>\n```\n## a\n```').contains('<li>')
 	// The block ends with its item, even without a closing fence.
 	for unclosed in ['- ```sh\n  make\n\n## Install\n', '1. - ```sh\n     make\n## Install\n',
 		'- \n\n  ```sh\n  make\n\n## Install\n', '- \n  - \n\n  ```sh\n  make\n\n## Install\n',
