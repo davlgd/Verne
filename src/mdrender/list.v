@@ -216,12 +216,18 @@ fn (c BlockTracker) next(lines []string, i int) BlockTracker {
 	mut open := c.open
 	mut items := c.items.clone()
 	indent := indent_of(line)
-	if items.len > 0 {
-		if indent < items.last().needed && line.trim_space() != ''
-			&& !(open.text && is_wrapped_text(lines, i)) {
-			items = items.filter(indent >= it.needed)
+	if items.len > 0 && indent < items.last().needed && line.trim_space() != '' {
+		kept := items.filter(indent >= it.needed)
+		// The renderer reads the line without the indentation of the items it stays in.
+		margin := if kept.len > 0 { kept.last().text } else { 0 }
+		following := if i + 1 < lines.len { lines[i + 1] } else { '' }
+		if !open.text || !is_wrapped_text([dedent(line, margin), following], 0) {
+			items = kept.clone()
 			open = OpenBlock{}
 		}
+	}
+	if c.open.fence == '' && line.trim_space() != '' {
+		items = narrow(items, indent)
 	}
 	was_code := open.fence != ''
 	// A line can be indented less than the text of the item that holds it.
@@ -242,6 +248,25 @@ fn (c BlockTracker) next(lines []string, i int) BlockTracker {
 		edge:   was_code != is_code
 		text:   text
 	}
+}
+
+// narrow applies the rule of `Renderer.list`: a line indented less than the text of
+// its item reduces the margin removed from there on, for the items inside it too.
+fn narrow(items []OpenItem, indent int) []OpenItem {
+	mut out := []OpenItem{cap: items.len}
+	mut shift := 0
+	for item in items {
+		needed := item.needed - shift
+		text := item.text - shift
+		if indent >= needed && indent < text {
+			shift += text - indent
+		}
+		out << OpenItem{
+			needed: needed
+			text:   item.text - shift
+		}
+	}
+	return out
 }
 
 // item_marker returns the marker of the list item that `line` starts: `* * *` is

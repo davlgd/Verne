@@ -153,11 +153,12 @@ fn is_alnum(r rune) bool {
 
 // is_slug_noise covers the non-ASCII characters that carry no name: Latin-1
 // symbols but `µ`, combining accents, general punctuation up to arrows and shapes,
-// variation selectors, byte order mark, replacement character and emoji.
+// variation selectors, byte order mark, replacement character and emoji
+// with their invisible tags.
 fn is_slug_noise(r rune) bool {
 	return (r >= 0x80 && r <= 0xbf && r != `µ`) || r in [rune(0xd7), 0xf7, 0xfeff, 0xfffd]
 		|| is_combining_accent(r) || (r >= 0x2000 && r <= 0x2bff)
-		|| (r >= 0xfe00 && r <= 0xfe0f) || (r >= 0x1f000 && r <= 0x1faff) || utf8.is_rune_global_punct(r)
+		|| (r >= 0xfe00 && r <= 0xfe0f) || (r >= 0x1f000 && r <= 0x1faff) || (r >= 0xe0000 && r <= 0xe007f) || utf8.is_rune_global_punct(r)
 }
 
 // The letters of the Unicode block Latin Extended Additional, where each entry
