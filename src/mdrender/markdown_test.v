@@ -348,6 +348,26 @@ fn test_text_after_an_open_fence_leaves_the_item() {
 	assert got.ends_with('</ul>\n<p>b</p>\n'), got
 }
 
+fn test_blocks_in_an_item_accept_a_margin() {
+	quote := '<blockquote>\n<p>b</p>\n</blockquote>\n'
+	for marker in ['- ', '1. '] {
+		for source, want in {
+			'> b\n    > c':   '<blockquote>\n<p>b\nc</p>\n</blockquote>\n'
+			'> b':            quote
+			'<div>*b*</div>': '    <div>*b*</div>\n'
+		} {
+			got := render_default('${marker}a\n\n    ${source}')
+			assert got.contains('<p>a</p>\n'), got
+			assert got.replace(' ', '').contains(want.replace(' ', '') + '</li>'), got
+		}
+		got := render_default('${marker}a\n\n    ## B c')
+		assert got.contains('<h2 id="b-c">B c<a '), got
+	}
+	assert render_default('a\n   > b') == '<p>a</p>\n${quote}'
+	// An inline tag does not start a block because it is indented.
+	assert render_default('  <kbd>K</kbd> *b*').contains('<em>b</em>')
+}
+
 fn test_toc_and_plain_follow_every_code_block() {
 	src := '- ```sh\n  ## comment\n  ```\n\n~~~\n```\n## code\n~~~\n\n## Real *title*\n'
 	toc := table_of_contents(src)
@@ -355,7 +375,9 @@ fn test_toc_and_plain_follow_every_code_block() {
 	assert toc.contains('Real'), toc
 	assert plain(src).ends_with('## code Real title'), plain(src)
 	// The block ends with its item, even without a closing fence.
-	for unclosed in ['- ```sh\n  make\n\n## Install\n', '1. - ```sh\n     make\n## Install\n'] {
+	for unclosed in ['- ```sh\n  make\n\n## Install\n', '1. - ```sh\n     make\n## Install\n',
+		'- \n\n  ```sh\n  make\n\n## Install\n', '- \n  - \n\n  ```sh\n  make\n\n## Install\n',
+		'- \n  - \n\n    ```sh\n    make\n  ## Install\n'] {
 		assert table_of_contents(unclosed).contains('Install'), unclosed
 		assert plain(unclosed) == 'make Install', plain(unclosed)
 	}

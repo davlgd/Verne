@@ -320,6 +320,7 @@ fn test_page_date_accepts_dates_and_timestamps() {
 
 fn test_page_date_refuses_what_it_cannot_read() {
 	for value in [yaml.Value('02/01/2026'), yaml.Value('2026-13-45'), yaml.Value('2026-02-30'),
+		yaml.Value('2026-02-30T10:00:00Z'), yaml.Value('2026-04-12T25:00:00Z'),
 		yaml.Value('2026-04-12 10:00'), yaml.Value('soon'), yaml.Value(i64(2026)), yaml.Value(true),
 		yaml.Value([yaml.Value('2026-04-12')])] {
 		page_date({
