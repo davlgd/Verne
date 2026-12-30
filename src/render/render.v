@@ -366,70 +366,90 @@ fn (r &Renderer) static_dirs() []string {
 
 // Reserved is a path of the output, before anything is written.
 struct Reserved {
-	path string
-	kind string
+	path   string
+	kind   string
+	source string // of the page it is for, if any
 }
 
 // check_static refuses a file that has the name of a directory of the output, or the
 // reverse, before the previous build is wiped.
 fn (r &Renderer) check_static() ! {
 	mut output := map[string]Reserved{}
-	reserve(mut output, 'css', 'directory')!
-	reserve(mut output, 'js', 'directory')!
-	for file in r.generated_files() {
-		for i, c in file {
-			if c == `/` {
-				reserve(mut output, file[..i], 'directory') or {
-					return error('render: cannot write `/${file}`: ${err}')
-				}
-			}
-		}
-		reserve(mut output, file, 'file') or {
-			return error('render: cannot write `/${file}`: ${err}')
-		}
+	reserve(mut output, path: 'css', kind: 'directory')
+	reserve(mut output, path: 'js', kind: 'directory')
+	for file, source in r.generated_files() {
+		reserve_file(mut output, file, source)!
 	}
 	for dir in r.static_dirs() {
 		check_static_dir(dir, '', mut output)!
 	}
 }
 
-// reserve adds a path unless it is of another kind. Case is ignored, as some disks do.
-fn reserve(mut output map[string]Reserved, path string, kind string) ! {
-	key := template.lowercase(path)
+// reserve adds a path, or returns the one of another kind that is in the way. Case is
+// ignored, as some disks do.
+fn reserve(mut output map[string]Reserved, wanted Reserved) ?Reserved {
+	key := template.lowercase(wanted.path)
 	other := output[key] or {
-		output[key] = Reserved{path, kind}
-		return
+		output[key] = wanted
+		return none
 	}
-	if other.kind != kind {
-		reason := if other.path == path { '' } else { ', and some disks mix up the two names' }
-		return error('the site also has a ${other.kind} at `/${other.path}`${reason}')
+	return if other.kind == wanted.kind { none } else { other }
+}
+
+// reserve_file adds a file and the directories that hold it. Whichever comes first, the
+// page at fault is the one that needs a directory: its address has the name of a file.
+fn reserve_file(mut output map[string]Reserved, file string, source string) ! {
+	for i, c in file {
+		if c == `/` {
+			directory := Reserved{file[..i], 'directory', source}
+			if other := reserve(mut output, directory) {
+				return misplaced(directory, other)
+			}
+		}
+	}
+	wanted := Reserved{file, 'file', source}
+	if other := reserve(mut output, wanted) {
+		return misplaced(other, wanted)
 	}
 }
 
-// generated_files returns the path of every file that is not a copy, except the
-// bundles under `css` and `js`: a hash in their names makes them unique.
-fn (r &Renderer) generated_files() []string {
-	mut out := ['sitemap.xml']
+fn misplaced(directory Reserved, file Reserved) IError {
+	source := if directory.source == '' { 'a generated page' } else { directory.source }
+	return error('render: ${source} would be written under `/${directory.path}/`, but the site also has a file at `/${file.path}`${mixed_up(directory, file)}: move it to another address')
+}
+
+fn mixed_up(a Reserved, b Reserved) string {
+	return if a.path == b.path { '' } else { ', and some disks mix up the two names' }
+}
+
+// generated_files returns the path of every file that is not a copy, with the
+// source of the page if it is one. The bundles under `css` and `js` are left out: a
+// hash in their names makes them unique.
+fn (r &Renderer) generated_files() map[string]string {
+	mut out := {
+		'sitemap.xml': ''
+	}
 	if r.cfg.enable_robots {
-		out << 'robots.txt'
+		out['robots.txt'] = ''
 	}
 	if r.template_exists('404.html') {
-		out << '404.html'
+		out['404.html'] = ''
 	}
 	if r.cfg.llms_enabled {
-		out << ['llms.txt', 'llms-full.txt']
+		out['llms.txt'] = ''
+		out['llms-full.txt'] = ''
 	}
 	for address in r.site.feed_addresses() {
-		out << address.trim_left('/') + 'index.xml'
+		out[address.trim_left('/') + 'index.xml'] = ''
 	}
 	for address, _ in r.tag_pages() {
-		out << address + '/index.html'
+		out[address + '/index.html'] = ''
 	}
 	for p in r.site.pages {
 		page := content.clean_path(p.rel_permalink).trim_left('/') + 'index.html'
-		out << page
+		out[page] = p.source_path
 		if r.has_twin(p) {
-			out << page + '.md'
+			out[page + '.md'] = p.source_path
 		}
 	}
 	return out
@@ -440,8 +460,12 @@ fn check_static_dir(dir string, parent string, mut output map[string]Reserved) !
 		source := os.join_path(dir, entry)
 		path := parent + entry
 		kind := if os.is_dir(source) { 'directory' } else { 'file' }
-		reserve(mut output, path, kind) or {
-			return error('render: cannot copy `${source}`: ${err}')
+		wanted := Reserved{
+			path: path
+			kind: kind
+		}
+		if other := reserve(mut output, wanted) {
+			return error('render: cannot copy `${source}`: the site also has a ${other.kind} at `/${other.path}`${mixed_up(wanted, other)}')
 		}
 		if kind == 'directory' {
 			check_static_dir(source, path + '/', mut output)!

@@ -104,7 +104,7 @@ V wins when both exist. Full reference: [www.verne-ssg.org/reference/shortcodes/
 ```
 Verne/
 ├── src/
-│   ├── main.v              # CLI entrypoint
+│   ├── main.v              # CLI commands and dev server
 │   ├── template/           # mini-Tera engine (lex / parse / eval / filters)
 │   ├── render/             # asset bundling + page render + sitemap/RSS
 │   ├── content/            # YAML frontmatter + Markdown + page graph
