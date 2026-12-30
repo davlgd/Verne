@@ -24,13 +24,13 @@ mise run prod         # builds ./verne for your host
 
 ```bash
 ./verne version
-# → verne 0.3.0
+# → verne 0.4.0
 ```
 
 If the command prints a version, you're good. The next chapters drill into
 each platform.
 
 > **Note**: an external `chroma` binary is needed for syntax highlighting in
-> Markdown code fences. Without it, code blocks render as plain text. Most
+> Markdown code fences. Without it, `verne build` and `verne server` stop. Most
 > distros provide it via their package manager (`brew install chroma`,
 > `apt install chroma`, etc.).

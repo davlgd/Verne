@@ -77,9 +77,8 @@ and the template engine: it exposes `Site` and `Page` as lazy
 
 ## Testing rules
 
-- Every module ships with tests **before** it is declared functional. Two
-  gaps predate the rule: `meta` (two constants) and `assets` (owed one —
-  write it if you touch the module).
+- Every module ships with tests **before** it is declared functional. One
+  gap predates the rule: `assets` (write its test if you touch the module).
 - Prefer table-driven tests (V supports them via `[]struct{}` arrays).
 - A user-facing PR is not done until `mise run test` is green, the in-repo
   sites still build (`mise run build-doc`, plus `verne build examples/<site>`

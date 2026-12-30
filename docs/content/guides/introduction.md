@@ -4,7 +4,7 @@ description: "What Verne is, what it isn't, and the choices behind its small sur
 ---
 
 Verne is a static site generator written in [V](https://github.com/vlang/v).
-It compiles to a single self-contained binary — under 2 MB on disk —
+It compiles to a single self-contained binary — under 4 MB on disk —
 that takes a folder of Markdown content, a YAML config, and a theme,
 and writes a finished website to `./public/`. No Node toolchain, no
 framework runtime, no live database.
@@ -51,7 +51,7 @@ You should be able to read the source in an afternoon.
 
 You will probably enjoy Verne if you want:
 
-- a static site generator that ships *one binary* under 2 MB and zero npm packages;
+- a static site generator that ships *one binary* under 4 MB and zero npm packages;
 - a template language you can fully internalise on day one;
 - precomputed shortcuts (`site.posts`, `site.popular_tags`,
   `page.prev_in_section`, …) instead of doing list operations in the

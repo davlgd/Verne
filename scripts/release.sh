@@ -10,5 +10,7 @@ echo "Building verne for ${OS_NAME}/${ARCH} as ${FILE_NAME}..."
 mkdir -p "${BIN_FOLDER}"
 v -prod -o "${BIN_FOLDER}/${FILE_NAME}" src/
 
-(shasum -a 512 "${BIN_FOLDER}/${FILE_NAME}" 2>/dev/null || sha512sum "${BIN_FOLDER}/${FILE_NAME}") > "${BIN_FOLDER}/${FILE_NAME}.sha512"
-(shasum -a 256 "${BIN_FOLDER}/${FILE_NAME}" 2>/dev/null || sha256sum "${BIN_FOLDER}/${FILE_NAME}") > "${BIN_FOLDER}/${FILE_NAME}.sha256"
+# The checksum files are downloaded next to the binary: they must hold its name only.
+cd "${BIN_FOLDER}"
+(shasum -a 512 "${FILE_NAME}" 2>/dev/null || sha512sum "${FILE_NAME}") > "${FILE_NAME}.sha512"
+(shasum -a 256 "${FILE_NAME}" 2>/dev/null || sha256sum "${FILE_NAME}") > "${FILE_NAME}.sha256"

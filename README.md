@@ -21,7 +21,7 @@ I've developed it to build my personal technical blog ([labs.davlgd.com](https:/
 
 Verne exists to:
 
-- ship a single self-contained binary under 2 MB (no Go, no node, no asset pipeline),
+- ship a single self-contained binary under 4 MB (no Go, no node, no asset pipeline),
 - make the template language small enough to read in one sitting
   ([www.verne-ssg.org/reference/templates/](https://www.verne-ssg.org/reference/templates/)),
 - let other projects embed the engine as a Tera-style template library,
@@ -36,7 +36,10 @@ mise run prod    # or: v -prod -o verne src/
 ./verne version
 ```
 
-The resulting `verne` binary is fully self-contained and weighs under 2 MB.
+The resulting `verne` binary is fully self-contained and weighs under 4 MB.
+
+Binaries for Linux (x86_64 and ARM64, with a recent glibc) and macOS (ARM64) are
+also attached to the [releases](https://github.com/davlgd/Verne/releases).
 
 ### Runtime dependency: `chroma`
 
@@ -141,8 +144,8 @@ sites (docs + the three above) on ports 1313–1316 simultaneously with
 mise run test
 ```
 
-Modules ship with `*_test.v` next to their sources, except `assets` and
-`meta`, which have none yet. The template engine tests cover parsing,
+Modules ship with `*_test.v` next to their sources, except `assets`,
+which has none yet. The template engine tests cover parsing,
 evaluation, filters, shortcodes, and whitespace control.
 
 ## License
