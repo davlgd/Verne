@@ -56,6 +56,8 @@ DSL spec does not require it, do not implement it. Add a TODO instead.
 
 ```
 src/
+├── main.v         # CLI commands and dev server
+├── scaffold.v     # files written by `verne init`; its theme is tested against examples/vernestart
 ├── template/      # mini-Tera engine (lex / parse / eval / filters / shortcodes)
 ├── render/        # asset bundling, page render loop, sitemap/RSS/robots
 ├── content/       # YAML frontmatter + Markdown + page graph + template adapter

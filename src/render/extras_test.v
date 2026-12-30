@@ -459,6 +459,9 @@ fn test_static_files_of_the_site_replace_those_of_the_theme() {
 		'static/llms.txt/':                    'static/llms.txt`: the site also has a file at `/llms.txt`'
 		'static/llms-full.txt/':               'static/llms-full.txt`: the site also has a file at `/llms-full.txt`'
 		'static/js':                           'static/js`: the site also has a directory at `/js`'
+		'static/css':                          'static/css`: the site also has a directory at `/css`'
+		'static/index.html/':                  'static/index.html`: the site also has a file at `/index.html`'
+		'static/index.xml/':                   'static/index.xml`: the site also has a file at `/index.xml`'
 		'static/sitemap.xml/':                 'static/sitemap.xml`: the site also has a file at `/sitemap.xml`'
 	} {
 		for path in paths.fields() {
@@ -489,7 +492,7 @@ fn test_static_files_of_the_site_replace_those_of_the_theme() {
 	assert message.ends_with('static/404.html`: the site also has a file at `/404.html`'), message
 	os.rm(os.join_path(root, 'themes/t/templates/404.html'))!
 
-	for name in ['robots.txt', 'llms.txt', 'llms-full.txt'] {
+	for name in ['robots.txt', 'llms.txt', 'llms-full.txt', 'posts/a/index.html.md'] {
 		os.mkdir_all(os.join_path(root, 'static', name))!
 	}
 	cfg := config.Config{
@@ -511,18 +514,41 @@ fn test_a_page_cannot_have_the_address_of_a_generated_file() {
 		'a': ''
 	})
 	build(root, 'https://example.com/')!
-	for name, address in {
-		'llms.txt':        'llms.txt'
-		'sitemap.xml':     'sitemap.xml'
-		'posts/index.xml': 'posts/index.xml'
+	// The site has no `content/_index.md`: its home page comes after the others.
+	for name, clash in {
+		'llms.txt':           '/llms.txt/`, but the site also has a file at `/llms.txt`'
+		'sitemap.xml':        '/sitemap.xml/`, but the site also has a file at `/sitemap.xml`'
+		'posts/index.xml':    '/posts/index.xml/`, but the site also has a file at `/posts/index.xml`'
+		'index.html':         '/index.html/`, but the site also has a file at `/index.html`'
+		'LLMS.txt':           '/LLMS.txt/`, but the site also has a file at `/llms.txt`, and some disks mix up the two names'
+		'posts/a/index.html': '/posts/a/index.html/`, but the site also has a file at `/posts/a/index.html`'
 	} {
 		page := os.join_path(root, 'content', name + '.md')
+		os.mkdir_all(os.dir(page))!
 		os.write_file(page, '---\ntitle: x\n---\n')!
 		mut message := ''
 		build(root, 'https://example.com/') or { message = err.msg() }
-		assert message.ends_with('the site also has a file at `/${address}`'), message
+		assert message.ends_with('content/${name}.md would be written under `${clash}: move it to another address'), message
 		assert os.exists(os.join_path(root, 'public/posts/a/index.html')), 'the previous build must stay'
 		os.rm(page)!
+	}
+}
+
+fn test_the_page_at_fault_does_not_depend_on_the_order() {
+	for reversed in [false, true] {
+		mut pages := [
+			['posts/a/index.html', 'content/a.md'],
+			['posts/a/index.html/index.html', 'content/odd.md'],
+		]
+		if reversed {
+			pages.reverse_in_place()
+		}
+		mut output := map[string]Reserved{}
+		mut message := ''
+		for page in pages {
+			reserve_file(mut output, page[0], page[1]) or { message = err.msg() }
+		}
+		assert message.starts_with('render: content/odd.md would be written under `/posts/a/index.html/`'), message
 	}
 }
 
