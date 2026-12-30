@@ -416,7 +416,8 @@ fn test_static_files_of_the_site_replace_those_of_the_theme() {
 		os.rmdir_all(root) or {}
 	}
 	write_site(root, {
-		'a': 'tags: [t]\n'
+		'a':   'tags: [t]\n'
+		'Big': ''
 	})
 	for path, text in {
 		'themes/t/static/img/a.svg': 'theme'
@@ -444,9 +445,19 @@ fn test_static_files_of_the_site_replace_those_of_the_theme() {
 		'static/x/ themes/t/static/x':         'static/x`: the site also has a file at `/x`'
 		'static/y themes/t/static/y/':         'static/y`: the site also has a directory at `/y`'
 		'static/img/z themes/t/static/img/z/': 'static/img/z`: the site also has a directory at `/img/z`'
+		'static/Posts':                        'static/Posts`: the site also has a directory at `/posts`, and some disks mix up the two names'
+		'static/W themes/t/static/w/':         'static/W`: the site also has a directory at `/w`, and some disks mix up the two names'
 		'static/posts':                        'static/posts`: the site also has a directory at `/posts`'
 		'static/posts/a':                      'static/posts/a`: the site also has a directory at `/posts/a`'
+		'static/posts/index.xml/':             'static/posts/index.xml`: the site also has a file at `/posts/index.xml`'
+		'static/posts/a/index.html/':          'static/posts/a/index.html`: the site also has a file at `/posts/a/index.html`'
+		'static/posts/a/index.html.md/':       'static/posts/a/index.html.md`: the site also has a file at `/posts/a/index.html.md`'
 		'static/tags':                         'static/tags`: the site also has a directory at `/tags`'
+		'static/tags/t/index.html/':           'static/tags/t/index.html`: the site also has a file at `/tags/t/index.html`'
+		'static/posts/big':                    'static/posts/big`: the site also has a directory at `/posts/Big`, and some disks mix up the two names'
+		'static/robots.txt/':                  'static/robots.txt`: the site also has a file at `/robots.txt`'
+		'static/llms.txt/':                    'static/llms.txt`: the site also has a file at `/llms.txt`'
+		'static/llms-full.txt/':               'static/llms-full.txt`: the site also has a file at `/llms-full.txt`'
 		'static/js':                           'static/js`: the site also has a directory at `/js`'
 		'static/sitemap.xml/':                 'static/sitemap.xml`: the site also has a file at `/sitemap.xml`'
 	} {
@@ -468,7 +479,51 @@ fn test_static_files_of_the_site_replace_those_of_the_theme() {
 			if os.is_dir(full) { os.rmdir(full)! } else { os.rm(full)! }
 		}
 	}
+	// These names are free: the theme has no 404 page, and the bundles have a hash.
+	os.mkdir_all(os.join_path(root, 'static/404.html'))!
+	os.mkdir_all(os.join_path(root, 'static/js/app.js'))!
 	build(root, 'https://example.com/')!
+	os.write_file(os.join_path(root, 'themes/t/templates/404.html'), 'lost')!
+	mut message := ''
+	build(root, 'https://example.com/') or { message = err.msg() }
+	assert message.ends_with('static/404.html`: the site also has a file at `/404.html`'), message
+	os.rm(os.join_path(root, 'themes/t/templates/404.html'))!
+
+	for name in ['robots.txt', 'llms.txt', 'llms-full.txt'] {
+		os.mkdir_all(os.join_path(root, 'static', name))!
+	}
+	cfg := config.Config{
+		root:          root
+		theme:         't'
+		enable_robots: false
+		llms_enabled:  false
+	}
+	mut without := new(cfg, content.build_site(cfg)!)!
+	without.build()!
+}
+
+fn test_a_page_cannot_have_the_address_of_a_generated_file() {
+	root := os.join_path(os.temp_dir(), 'verne-generated-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	write_site(root, {
+		'a': ''
+	})
+	build(root, 'https://example.com/')!
+	for name, address in {
+		'llms.txt':        'llms.txt'
+		'sitemap.xml':     'sitemap.xml'
+		'posts/index.xml': 'posts/index.xml'
+	} {
+		page := os.join_path(root, 'content', name + '.md')
+		os.write_file(page, '---\ntitle: x\n---\n')!
+		mut message := ''
+		build(root, 'https://example.com/') or { message = err.msg() }
+		assert message.ends_with('the site also has a file at `/${address}`'), message
+		assert os.exists(os.join_path(root, 'public/posts/a/index.html')), 'the previous build must stay'
+		os.rm(page)!
+	}
 }
 
 fn test_drafts_and_scheduled_pages() {

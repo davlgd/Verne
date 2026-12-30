@@ -104,7 +104,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A file in the `static/` directory of the site now replaces the file of the
   theme that has the same path. It was the other way round (#27). The build
   stops, with a message, when a file of `static/` has the name of a directory
-  of the output, or the reverse.
+  of the output, or the reverse. As for pages, names that only differ by case
+  count as the same.
+- A page that has the address of a file that Verne writes, such as
+  `content/llms.txt.md`, stops the build before the previous one is wiped.
 - `verne server` answers an unknown address with the `404.html` page of the
   site, when there is one, instead of a plain text (#39).
 - A `baseURL` without its trailing slash no longer gives broken addresses in

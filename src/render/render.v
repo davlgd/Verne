@@ -152,10 +152,6 @@ pub fn (mut r Renderer) build() !int {
 	return count
 }
 
-// Files written at the root of the output, whatever the theme.
-const generated_files = ['404.html', 'index.html', 'index.xml', 'llms-full.txt', 'llms.txt',
-	'robots.txt', 'sitemap.xml']
-
 // check_tag_pages refuses a page that a generated page of the tags would replace.
 fn (r &Renderer) check_tag_pages() ! {
 	mut pages := map[string]&content.Page{}
@@ -368,40 +364,87 @@ fn (r &Renderer) static_dirs() []string {
 	return [os.join_path(r.theme_root, 'static'), os.join_path(r.cfg.root, 'static')].filter(os.is_dir(it))
 }
 
-// check_static refuses a static file that has the name of a directory of the output,
-// or the reverse, before the previous build is wiped.
+// Reserved is a path of the output, before anything is written.
+struct Reserved {
+	path string
+	kind string
+}
+
+// check_static refuses a file that has the name of a directory of the output, or the
+// reverse, before the previous build is wiped.
 fn (r &Renderer) check_static() ! {
-	mut kinds := map[string]string{} // of the paths of the output
-	mut directories := ['/css/', '/js/']
-	directories << r.site.feed_addresses()
-	directories << r.site.pages.map(content.clean_path(it.rel_permalink))
-	for address in directories {
-		mut path := address.trim('/')
-		for path != '' && path !in kinds {
-			kinds[path] = 'directory'
-			path = if path.contains('/') { path.all_before_last('/') } else { '' }
+	mut output := map[string]Reserved{}
+	reserve(mut output, 'css', 'directory')!
+	reserve(mut output, 'js', 'directory')!
+	for file in r.generated_files() {
+		for i, c in file {
+			if c == `/` {
+				reserve(mut output, file[..i], 'directory') or {
+					return error('render: cannot write `/${file}`: ${err}')
+				}
+			}
+		}
+		reserve(mut output, file, 'file') or {
+			return error('render: cannot write `/${file}`: ${err}')
 		}
 	}
-	for name in generated_files {
-		kinds[name] = 'file'
-	}
 	for dir in r.static_dirs() {
-		check_static_dir(dir, '', mut kinds)!
+		check_static_dir(dir, '', mut output)!
 	}
 }
 
-fn check_static_dir(dir string, parent string, mut kinds map[string]string) ! {
+// reserve adds a path unless it is of another kind. Case is ignored, as some disks do.
+fn reserve(mut output map[string]Reserved, path string, kind string) ! {
+	key := template.lowercase(path)
+	other := output[key] or {
+		output[key] = Reserved{path, kind}
+		return
+	}
+	if other.kind != kind {
+		reason := if other.path == path { '' } else { ', and some disks mix up the two names' }
+		return error('the site also has a ${other.kind} at `/${other.path}`${reason}')
+	}
+}
+
+// generated_files returns the path of every file that is not a copy, except the
+// bundles under `css` and `js`: a hash in their names makes them unique.
+fn (r &Renderer) generated_files() []string {
+	mut out := ['sitemap.xml']
+	if r.cfg.enable_robots {
+		out << 'robots.txt'
+	}
+	if r.template_exists('404.html') {
+		out << '404.html'
+	}
+	if r.cfg.llms_enabled {
+		out << ['llms.txt', 'llms-full.txt']
+	}
+	for address in r.site.feed_addresses() {
+		out << address.trim_left('/') + 'index.xml'
+	}
+	for address, _ in r.tag_pages() {
+		out << address + '/index.html'
+	}
+	for p in r.site.pages {
+		page := content.clean_path(p.rel_permalink).trim_left('/') + 'index.html'
+		out << page
+		if r.has_twin(p) {
+			out << page + '.md'
+		}
+	}
+	return out
+}
+
+fn check_static_dir(dir string, parent string, mut output map[string]Reserved) ! {
 	for entry in os.ls(dir)! {
 		source := os.join_path(dir, entry)
 		path := parent + entry
 		kind := if os.is_dir(source) { 'directory' } else { 'file' }
-		other := kinds[path] or { kind }
-		if other != kind {
-			return error('render: cannot copy `${source}`: the site also has a ${other} at `/${path}`')
+		reserve(mut output, path, kind) or {
+			return error('render: cannot copy `${source}`: ${err}')
 		}
-		kinds[path] = kind
 		if kind == 'directory' {
-			check_static_dir(source, path + '/', mut kinds)!
+			check_static_dir(source, path + '/', mut output)!
 		}
 	}
 }
