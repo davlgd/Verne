@@ -49,7 +49,7 @@ the build needs:
 
 Clever Cloud picks `mise.toml` up automatically, fetches `chroma` and
 `verne` for the host architecture, then executes `CC_BUILD_COMMAND`. Pin specific versions by replacing `"latest"` with
-any upstream tag (e.g. `"v2.14.0"`, `"0.1.0"`).
+any upstream tag (e.g. `"v2.14.0"`, `"0.4.0"`). Verne has binaries since 0.3.0.
 
 A working reference lives in the labs repository:
 

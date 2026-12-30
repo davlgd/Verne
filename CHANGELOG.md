@@ -5,7 +5,27 @@ All notable changes to Verne will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-30
+
+Coming from 0.3.0, a build may stop or print a warning where a mistake used
+to go unnoticed: the message tells what to correct. Some things also change
+without a message:
+
+- The anchors of some headings and the addresses of some tag pages, mostly
+  those with accents or punctuation. Links to them may need an update.
+- A file in the `static/` directory of the site wins over the one of its
+  theme that has the same path.
+- The projects in `site.projects`, and their order.
+- A YAML text with quotes in its middle: `Use "make # all" first` is now cut
+  at the `#`, and the list item `- Say "note: hi"` is now a map. Put the whole
+  text in quotes.
+- The dates with an offset, now converted to UTC in the sitemap, the feeds,
+  the JSON-LD and the layouts of `format_date` that print a zone.
+- The `lastmod` key of a page, now used in the sitemap, the feeds, the JSON-LD
+  and `page.lastmod`, which always repeated `date`.
+- `site.base_url` always ends with a slash: a theme that adds its own after a
+  `baseURL` written without one now gets two.
+- The `truncate` and `length` filters count characters instead of bytes.
 
 ### Added
 
@@ -231,6 +251,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returned instead of piling up, and highlighting a code block no longer
   closes a descriptor that may belong to a browser connection. The rebuild
   message no longer gives the page count: `Rebuilt in 775ms`.
+- The checksum files of a release can be checked with `-c` next to the
+  downloaded binary: they used to look for it in a `bin/` directory.
 
 ## [0.3.0] - 2026-08-31
 

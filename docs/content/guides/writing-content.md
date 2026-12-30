@@ -90,7 +90,7 @@ marked by indentation alone (use a fence).
 ## Code fences
 
 Triple-backtick fences with a language tag get server-side syntax
-highlighting (when `chroma` is installed):
+highlighting, done by `chroma`, which every build needs:
 
 ````markdown
 ```python

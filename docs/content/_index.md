@@ -2,10 +2,10 @@
 title: "Verne"
 description: "Verne — a small, single-binary static site generator written in V, with a Tera-flavoured template DSL and a dual V/HTML shortcode model."
 hero:
-  kicker_meta: "v0.3.0 — hot reload"
+  kicker_meta: "v0.4.0 — drafts and stricter builds"
   title: 'A static site generator <em>written in V</em>'
   tagline: "Small, single-binary, opinionated."
-  summary: "Verne builds Markdown into a static site — no Node toolchain, no framework runtime, one self-contained binary under 2 MB. A Tera-flavoured template DSL kept deliberately small, twenty-one display-only filters, a dual V/HTML shortcode system, and everything else (sitemap, RSS, asset fingerprinting) computed in one pass."
+  summary: "Verne builds Markdown into a static site — no Node toolchain, no framework runtime, one self-contained binary under 4 MB. A Tera-flavoured template DSL kept deliberately small, twenty-one display-only filters, a dual V/HTML shortcode system, and everything else (sitemap, RSS, asset fingerprinting) computed in one pass."
   cta:
     - label: "Read the introduction"
       href: "/guides/introduction/"
@@ -15,7 +15,7 @@ hero:
 keypoints:
   - kicker: "ONE BINARY"
     title: "No runtime to install"
-    body: "`verne init`, `verne build`, `verne server`, `verne clean` — that's the whole CLI. Self-contained, statically linked, under 2 MB on disk, ships everywhere V ships."
+    body: "`verne init`, `verne build`, `verne server`, `verne clean` — that's the whole CLI. Self-contained, under 4 MB on disk, ships everywhere V ships."
   - kicker: "OWN DSL"
     title: "Tera-flavoured templates"
     body: "Familiar `{{ … }}` and `{% … %}` delimiters with explicit constraints. No template inheritance, no algorithmic filters, no surprises."

@@ -1,3 +1,5 @@
+# Publish a release as a pre-release: GitHub would otherwise serve it as the latest
+# one before its binaries are built. Set it as the latest once they are attached.
 name: Release
 
 on:
@@ -29,6 +31,16 @@ jobs:
         run: |
           echo "OS_NAME=$(uname -s | tr '[:upper:]' '[:lower:]')" >> ${GITHUB_ENV}
           echo "ARCH=$(uname -m | tr '[:upper:]' '[:lower:]')" >> ${GITHUB_ENV}
+
+      - name: Check that the binary has the version of the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          actual="$(bin/verne-${OS_NAME}-${ARCH} version)"
+          expected="verne ${GITHUB_REF_NAME#v}"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::the binary says '$actual', the tag expects '$expected'"
+            exit 1
+          fi
 
       - name: Publish release artifacts
         uses: softprops/action-gh-release@v3
