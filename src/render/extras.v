@@ -351,6 +351,7 @@ fn (r &Renderer) synth_page(section string, name string) &content.Page {
 		is_section:    true
 		rel_permalink: '/' + section + '/'
 		permalink:     r.cfg.base_url.trim_right('/') + '/' + section + '/'
+		rss_url:       '/' + section + '/index.xml'
 	}
 }
 
@@ -365,6 +366,7 @@ fn (r &Renderer) synth_term_page(term string, pages []&content.Page) &content.Pa
 		is_section:    true
 		rel_permalink: '/tags/' + slug + '/'
 		permalink:     r.cfg.base_url.trim_right('/') + '/tags/' + slug + '/'
+		rss_url:       '/tags/' + slug + '/index.xml'
 		pages_in:      pages.clone()
 		params:        params
 	}

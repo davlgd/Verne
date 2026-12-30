@@ -94,8 +94,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `jsonify` and `page.jsonld` write `<` as `\u003c`, so that a title with
+  `</script>` no longer ends the block that holds the JSON (#30).
+- `truncate` and `length` count characters instead of bytes: `"été"` has 3,
+  and is no longer cut inside a letter. A negative length stops the build
+  with a message instead of a crash (#31).
+- `page.has_rss` and `page.rss_url` only announce the feeds that exist, and a
+  tag page gets its own feed (#32).
 - A file in the `static/` directory of the site now replaces the file of the
-  theme that has the same path. It was the other way round (#27).
+  theme that has the same path. It was the other way round (#27). The build
+  stops, with a message, when a file of `static/` has the name of a directory
+  of the output, or the reverse.
 - `verne server` answers an unknown address with the `404.html` page of the
   site, when there is one, instead of a plain text (#39).
 - A `baseURL` without its trailing slash no longer gives broken addresses in

@@ -56,11 +56,15 @@ fn fn_truncate(v Value, args []Value) !Value {
 		return error('truncate: missing length argument')
 	}
 	n := must_int(args[0])!
+	if n < 0 {
+		return error('truncate: the length cannot be negative')
+	}
 	s := to_string(v)
 	if s.len <= n {
 		return Value(s)
 	}
-	return Value(s[..n] + '…')
+	chars := s.runes()
+	return Value(if chars.len <= n { s } else { chars[..n].string() + '…' })
 }
 
 fn fn_default(v Value, args []Value) !Value {
@@ -444,6 +448,11 @@ fn json_string(s string) string {
 			}
 			`\\` {
 				b.write_string('\\\\')
+			}
+			`<` {
+				// The same text for JSON, but `</script>` would end the element
+				// that holds it.
+				b.write_string('\\u003c')
 			}
 			`\n` {
 				b.write_string('\\n')

@@ -348,13 +348,75 @@ fn test_pages_never_overwrite_each_other() {
 	}
 }
 
+fn test_announced_feeds_exist() {
+	root := os.join_path(os.temp_dir(), 'verne-announced-${os.getpid()}')
+	defer {
+		os.rmdir_all(root) or {}
+	}
+	public := os.join_path(root, 'public')
+	// The pages of the tags are generated, then written by hand.
+	for tags in ['generated', 'by hand', 'none'] {
+		write_site(root, {
+			'a': 'tags: [Zig lang]\n'
+		})
+		for path, text in {
+			'themes/t/templates/index.html':           '{{ page.has_rss }} {{ page.rss_url }}'
+			'themes/t/templates/_default/list.html':   '{{ page.has_rss }} {{ page.rss_url }}'
+			'themes/t/templates/_default/single.html': '{{ page.has_rss }} {{ page.rss_url }}'
+			'themes/t/templates/_default/term.html':   '{{ page.has_rss }} {{ page.rss_url }}'
+			'themes/t/templates/_default/terms.html':  '{{ page.has_rss }} {{ page.rss_url }}'
+			'content/posts/_index.md':                 '---\ntitle: Posts\n---\n'
+			'content/posts/old/_index.md':             '---\ntitle: Old\n---\n'
+			'content/notes/_index.md':                 '---\ntitle: Notes\n---\n'
+			'content/notes/n.md':                      '---\ntitle: N\n---\n'
+		} {
+			full := os.join_path(root, path)
+			os.mkdir_all(os.dir(full))!
+			os.write_file(full, text)!
+		}
+		if tags == 'by hand' {
+			for template in ['term', 'terms'] {
+				os.rm(os.join_path(root, 'themes/t/templates/_default/${template}.html'))!
+			}
+			os.mkdir_all(os.join_path(root, 'content/tags'))!
+			os.write_file(os.join_path(root, 'content/tags/_index.md'), '---\ntitle: Tags\n---\n')!
+			os.write_file(os.join_path(root, 'content/tags/zig-lang.md'), '---\ntitle: Zig\n---\n')!
+		}
+		if tags == 'none' {
+			os.rm(os.join_path(root, 'content/posts/a.md'))!
+			os.mkdir_all(os.join_path(root, 'content/tags'))!
+			os.write_file(os.join_path(root, 'content/tags/_index.md'), '---\ntitle: Tags\n---\n')!
+		}
+		build(root, 'https://example.com/')!
+		mut want := {
+			'':          '/index.xml'
+			'posts':     ''
+			'posts/old': ''
+			'notes':     ''
+			'notes/n':   ''
+			'tags':      ''
+		}
+		if tags != 'none' {
+			want['posts'] = '/posts/index.xml'
+			want['posts/a'] = ''
+			want['tags'] = '/tags/index.xml'
+			want['tags/zig-lang'] = '/tags/zig-lang/index.xml'
+		}
+		for path, feed in want {
+			got := os.read_file(os.join_path(public, path, 'index.html'))!
+			assert got == '${feed != ''} ${feed}', '/${path}'
+			assert feed == '' || os.exists(public + feed), feed
+		}
+	}
+}
+
 fn test_static_files_of_the_site_replace_those_of_the_theme() {
 	root := os.join_path(os.temp_dir(), 'verne-static-${os.getpid()}')
 	defer {
 		os.rmdir_all(root) or {}
 	}
 	write_site(root, {
-		'a': ''
+		'a': 'tags: [t]\n'
 	})
 	for path, text in {
 		'themes/t/static/img/a.svg': 'theme'
@@ -377,18 +439,36 @@ fn test_static_files_of_the_site_replace_those_of_the_theme() {
 		assert os.read_file(os.join_path(root, 'public', path))! == want, path
 	}
 
-	// A file and a directory with the same name, in one order then the other.
-	for file, dir in {
-		'themes/t/static/x': 'static/x'
-		'static/y':          'themes/t/static/y'
+	// A file and a directory with the same name. The second one is in the way.
+	for paths, want in {
+		'static/x/ themes/t/static/x':         'static/x`: the site also has a file at `/x`'
+		'static/y themes/t/static/y/':         'static/y`: the site also has a directory at `/y`'
+		'static/img/z themes/t/static/img/z/': 'static/img/z`: the site also has a directory at `/img/z`'
+		'static/posts':                        'static/posts`: the site also has a directory at `/posts`'
+		'static/posts/a':                      'static/posts/a`: the site also has a directory at `/posts/a`'
+		'static/tags':                         'static/tags`: the site also has a directory at `/tags`'
+		'static/js':                           'static/js`: the site also has a directory at `/js`'
+		'static/sitemap.xml/':                 'static/sitemap.xml`: the site also has a file at `/sitemap.xml`'
 	} {
-		os.write_file(os.join_path(root, file), '')!
-		os.mkdir(os.join_path(root, dir))!
+		for path in paths.fields() {
+			full := os.join_path(root, path)
+			if path.ends_with('/') {
+				os.mkdir_all(full)!
+			} else {
+				os.mkdir_all(os.dir(full))!
+				os.write_file(full, '')!
+			}
+		}
 		mut message := ''
 		build(root, 'https://example.com/') or { message = err.msg() }
-		assert message.contains('named `${os.file_name(file)}`'), message
-		os.rm(os.join_path(root, file))!
+		assert message.ends_with(want), '${paths}: ${message}'
+		assert os.exists(os.join_path(root, 'public/c.svg')), 'the previous build must stay'
+		for path in paths.fields() {
+			full := os.join_path(root, path.trim_right('/'))
+			if os.is_dir(full) { os.rmdir(full)! } else { os.rm(full)! }
+		}
 	}
+	build(root, 'https://example.com/')!
 }
 
 fn test_drafts_and_scheduled_pages() {

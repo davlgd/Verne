@@ -58,6 +58,7 @@ pub fn new(cfg config.Config, site &content.Site) !&Renderer {
 	}
 	r.register_filters()
 	r.check_tag_pages()!
+	r.check_static()!
 	// Wipe before the asset pipeline writes — otherwise we'd erase the
 	// freshly-fingerprinted bundles below in build().
 	r.wipe_output_dir()!
@@ -150,6 +151,10 @@ pub fn (mut r Renderer) build() !int {
 	r.write_llms_index()!
 	return count
 }
+
+// Files written at the root of the output, whatever the theme.
+const generated_files = ['404.html', 'index.html', 'index.xml', 'llms-full.txt', 'llms.txt',
+	'robots.txt', 'sitemap.xml']
 
 // check_tag_pages refuses a page that a generated page of the tags would replace.
 fn (r &Renderer) check_tag_pages() ! {
@@ -352,16 +357,52 @@ pub fn ensure_safe_to_wipe(output_dir string, root string) ! {
 }
 
 fn (r &Renderer) copy_static() ! {
-	// The files of the site come last, to replace those of its theme.
-	candidates := [
-		os.join_path(r.theme_root, 'static'),
-		os.join_path(r.cfg.root, 'static'),
-	]
-	for src_dir in candidates {
-		if !os.exists(src_dir) {
-			continue
+	for dir in r.static_dirs() {
+		copy_dir(dir, r.output_dir)!
+	}
+}
+
+// static_dirs returns the directories to copy. The files of the site come last, to
+// replace those of its theme.
+fn (r &Renderer) static_dirs() []string {
+	return [os.join_path(r.theme_root, 'static'), os.join_path(r.cfg.root, 'static')].filter(os.is_dir(it))
+}
+
+// check_static refuses a static file that has the name of a directory of the output,
+// or the reverse, before the previous build is wiped.
+fn (r &Renderer) check_static() ! {
+	mut kinds := map[string]string{} // of the paths of the output
+	mut directories := ['/css/', '/js/']
+	directories << r.site.feed_addresses()
+	directories << r.site.pages.map(content.clean_path(it.rel_permalink))
+	for address in directories {
+		mut path := address.trim('/')
+		for path != '' && path !in kinds {
+			kinds[path] = 'directory'
+			path = if path.contains('/') { path.all_before_last('/') } else { '' }
 		}
-		copy_dir(src_dir, r.output_dir)!
+	}
+	for name in generated_files {
+		kinds[name] = 'file'
+	}
+	for dir in r.static_dirs() {
+		check_static_dir(dir, '', mut kinds)!
+	}
+}
+
+fn check_static_dir(dir string, parent string, mut kinds map[string]string) ! {
+	for entry in os.ls(dir)! {
+		source := os.join_path(dir, entry)
+		path := parent + entry
+		kind := if os.is_dir(source) { 'directory' } else { 'file' }
+		other := kinds[path] or { kind }
+		if other != kind {
+			return error('render: cannot copy `${source}`: the site also has a ${other} at `/${path}`')
+		}
+		kinds[path] = kind
+		if kind == 'directory' {
+			check_static_dir(source, path + '/', mut kinds)!
+		}
 	}
 }
 

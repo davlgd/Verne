@@ -1,6 +1,7 @@
 module template
 
 import time
+import x.json2
 
 fn render(src string, ctx map[string]template.Value) string {
 	mut e := new()
@@ -169,6 +170,45 @@ fn test_truncate() {
 		text: '4.0'
 	})
 	assert render('{{ s | truncate(n) }}', ctx) == 'abcd…'
+	for n, want in {
+		0: '…'
+		1: 'é…'
+		2: 'ét…'
+		3: 'été'
+		4: 'été'
+	} {
+		assert render('{{ "été" | truncate(${n}) }}', ctx) == want
+	}
+	mut e := new()
+	if got := e.render('{{ s | truncate(n) }}', {
+		's': Value('abc')
+		'n': Value(i64(-1))
+	})
+	{
+		assert false, got
+	} else {
+		assert err.msg().contains('truncate: the length cannot be negative'), err.msg()
+	}
+}
+
+fn test_length_counts_characters() {
+	assert render('{{ "été 日本" | length }} {{ "" | length }} {{ xs | length }}', {
+		'xs': Value([Value('é')])
+	}) == '6 0 1'
+	assert render('{{ s | length }}', {
+		's': Value(SafeString{
+			value: 'été'
+		})
+	}) == '3'
+}
+
+fn test_jsonify_can_be_embedded_in_a_script() {
+	text := '</script><!-- & "é"'
+	json := jsonify(Value({
+		text: Value(text)
+	}))
+	assert json == r'{"\u003c/script>\u003c!-- & \"é\"":"\u003c/script>\u003c!-- & \"é\""}'
+	assert json2.decode[map[string]string](json)![text] == text
 }
 
 fn test_slugify() {

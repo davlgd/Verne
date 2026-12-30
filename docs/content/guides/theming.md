@@ -54,5 +54,9 @@ Anything inside `themes/vernedocs/static/` is copied verbatim to the build
 output. Put images, fonts, downloadable assets there — they're served
 under their relative path (e.g. `static/images/diagram.svg` →
 `/images/diagram.svg`). The `static/` directory at the root of the site
-works the same way, and its files replace those of the theme that have the
-same path: a site can have its own `favicon.svg` without editing the theme.
+works the same way, and its files replace those of the theme's `static/`
+that have the same path: a site can have its own `favicon.svg` without
+editing the theme. The files that Verne generates still win over both:
+`404.html` when the theme has a template for it, `robots.txt` unless
+`enableRobotsTXT` is `false`, `llms.txt` and `llms-full.txt` unless
+`llms.enabled` is `false`, the sitemap, the feeds and the tag pages.

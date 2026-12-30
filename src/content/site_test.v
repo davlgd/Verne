@@ -526,6 +526,37 @@ fn test_an_image_that_is_false_is_not_set() {
 	}
 }
 
+fn test_jsonld_stays_inside_its_script() {
+	title := '</script><b>'
+	site := Site{
+		cfg: config.Config{
+			title: title
+		}
+	}
+	for page in [Page{ is_home: true, title: title }, Page{ section: 'posts', title: title }] {
+		jsonld := build_jsonld(&page, site)
+		assert jsonld.contains(r'\u003c/script>\u003cb>') && !jsonld.contains('<'), jsonld
+	}
+}
+
+fn test_feeds_of_pages_with_a_loose_permalink() {
+	mut site := &Site{
+		taxonomies: {
+			'tags': {
+				'Zig': []&Page{}
+			}
+		}
+	}
+	for address in ['tags/zig', '/tags/zig', '/tags/zig/', '/tags/zig2/'] {
+		site.pages << &Page{
+			rel_permalink: address
+		}
+	}
+	site.compute_rss_urls()
+	feed := '/tags/zig/index.xml'
+	assert site.pages.map(it.rss_url) == [feed, feed, feed, '']
+}
+
 fn test_jsonld_params_that_are_false() {
 	site := &Site{
 		cfg: config.Config{

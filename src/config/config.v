@@ -397,7 +397,14 @@ fn summary_warnings(list []yaml.Value, file string) []string {
 	mut out := []string{}
 	for item in list {
 		m := item.as_map() or { continue }
-		for key in m.keys().filter(it !in ['title', 'url', 'children', 'header']) {
+		// parse_summary reads nothing else in a header, not even its children.
+		if 'header' in m {
+			for key in m.keys().filter(it != 'header') {
+				out << '${file}: `${key}` is ignored next to `header` in `summary`'
+			}
+			continue
+		}
+		for key in m.keys().filter(it !in ['title', 'url', 'children']) {
 			out << '${file}: unknown key `${key}` in `summary`, only `title`, `url`, `children` and `header` are used'
 		}
 		if children := (m['children'] or { continue }).as_list() {
