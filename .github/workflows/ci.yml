@@ -36,3 +36,12 @@ jobs:
       # Deprecations are errors only with -prod, the mode used for releases.
       - name: Production build
         run: v -prod -o verne src/
+
+      # The tests use small made-up sites: this renders the pages of the repository
+      # with the templates they use, and the site that `verne init` writes.
+      - name: Build the documentation, the examples and a new site
+        run: |
+          ./verne init "$RUNNER_TEMP/new-site" --yes
+          for site in docs examples/verneblog examples/vernebook examples/vernestart "$RUNNER_TEMP/new-site"; do
+            ./verne build "$site"
+          done

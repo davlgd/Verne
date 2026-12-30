@@ -24,10 +24,13 @@ import content
 // Called from the per-page build loop just before the HTML is emitted, so
 // the markdown reflects the same source that produced the HTML.
 fn (r &Renderer) write_page_md(p &content.Page, html_path string) ! {
-	if !r.cfg.llms_enabled || p.llms_excluded {
-		return
+	if r.has_twin(p) {
+		os.write_file(html_path + '.md', page_md(p))!
 	}
-	os.write_file(html_path + '.md', page_md(p))!
+}
+
+fn (r &Renderer) has_twin(p &content.Page) bool {
+	return r.cfg.llms_enabled && !p.llms_excluded
 }
 
 // write_llms_index emits `/llms.txt` and `/llms-full.txt` at the output
