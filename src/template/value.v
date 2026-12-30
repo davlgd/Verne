@@ -206,11 +206,12 @@ pub fn compare(a Value, b Value) ?int {
 	return none
 }
 
-// length returns the size of strings, lists and maps; 0 otherwise.
+// length returns the size of lists and maps, and the number of characters of
+// strings; 0 otherwise.
 pub fn length(v Value) int {
 	return match v {
-		string { v.len }
-		SafeString { v.value.len }
+		string { v.runes().len }
+		SafeString { v.value.runes().len }
 		[]Value { v.len }
 		map[string]Value { v.len }
 		else { 0 }

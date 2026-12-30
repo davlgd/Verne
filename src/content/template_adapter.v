@@ -158,10 +158,10 @@ pub fn (p &Page) as_template_object() template.Object {
 				return template.Value(captured.layout)
 			}
 			'has_rss' {
-				return template.Value(page_has_rss(captured))
+				return template.Value(captured.rss_url != '')
 			}
 			'rss_url' {
-				return template.Value(page_rss_url(captured))
+				return template.Value(captured.rss_url)
 			}
 			'term' {
 				if v := captured.params['term'] {
@@ -549,20 +549,6 @@ fn page_og_image(p &Page) string {
 
 fn page_og_type(p &Page) string {
 	return if p.section == 'posts' && !p.is_section { 'article' } else { 'website' }
-}
-
-fn page_has_rss(p &Page) bool {
-	return p.is_home || (p.is_section && p.section.len > 0)
-}
-
-fn page_rss_url(p &Page) string {
-	if p.is_home {
-		return '/index.xml'
-	}
-	if p.is_section {
-		return '/${p.section}/index.xml'
-	}
-	return ''
 }
 
 fn page_breadcrumb_path(p &Page) string {

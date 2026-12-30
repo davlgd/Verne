@@ -96,6 +96,7 @@ pub fn build_site(cfg config.Config) !&Site {
 	site.compute_edit_urls()
 	site.build_sections()
 	site.build_taxonomies()!
+	site.compute_rss_urls()
 	site.link_section_neighbors()
 	site.compute_chapter_numbers()
 	site.compute_aggregates()
@@ -115,6 +116,35 @@ fn (mut s Site) compute_chapter_numbers() {
 	for mut p in s.pages {
 		if n := numbers[p.rel_permalink] {
 			p.chapter_no = n
+		}
+	}
+}
+
+// feed_addresses returns the address of the pages that the renderer writes a feed for.
+pub fn (s &Site) feed_addresses() []string {
+	mut out := ['/']
+	if s.regular_pages.any(it.section == 'posts') {
+		out << '/posts/'
+	}
+	tags := unsafe { s.taxonomies['tags'] }.keys()
+	if tags.len > 0 {
+		out << '/tags/'
+		out << tags.map('/tags/${template.slugify(it)}/')
+	}
+	return out
+}
+
+// compute_rss_urls gives a feed to the pages that have one. The address decides:
+// `content/tags/zig.md` can replace the page of a tag.
+fn (mut s Site) compute_rss_urls() {
+	mut with_feed := map[string]bool{}
+	for address in s.feed_addresses() {
+		with_feed[address] = true
+	}
+	for mut p in s.pages {
+		address := clean_path(p.rel_permalink)
+		if address in with_feed {
+			p.rss_url = address + 'index.xml'
 		}
 	}
 }
@@ -504,7 +534,8 @@ pub fn same_path(a string, b string) bool {
 	return clean_path(a) == clean_path(b)
 }
 
-fn clean_path(address string) string {
+// clean_path returns an address with its first and last slashes, without `..`.
+pub fn clean_path(address string) string {
 	path := os.norm_path('/' + address.trim('/'))
 	return if path == '/' { path } else { path + '/' }
 }

@@ -110,7 +110,7 @@ return a new value.
 | `trim`                | Strip leading/trailing whitespace.                           |
 | `truncate(n)`         | Cut to `n` chars, append `…` if cut.                         |
 | `default(x)`          | If value is `none`/empty, return `x`.                        |
-| `length`              | Length of string, list or map.                               |
+| `length`              | Number of characters of a string, of items of a list or map. |
 | `slugify`             | Convert to a URL segment, the same as in `/tags/<slug>/`: `Été` → `ete`, `C++` → `cplusplus`, `node.js` → `nodejs`. |
 | `urlencode`           | Percent-encode for use in a URL component.                   |
 | `relurl`              | Normalise to a site-root-relative path (`/foo`); leaves absolute http(s) URLs untouched. |
@@ -123,7 +123,7 @@ return a new value.
 | `join(sep)`           | Join a list of strings.                                      |
 | `replace(old, new)`   | Replace all occurrences of `old` with `new`.                 |
 | `split(sep)`          | Split a string on `sep`, returning a list.                   |
-| `jsonify`             | Serialise value to JSON.                                     |
+| `jsonify`             | Serialise value to JSON, safe inside a `<script>` element.   |
 
 ### Tests (used after `is`)
 
@@ -183,8 +183,9 @@ page.prev_in_section    page or none
 page.next_in_section    page or none
 page.edit_url           string (built from site.edit_url; "" if unset)
 page.toc                safe HTML (table of contents)
-page.has_rss            bool (true for home and section pages)
-page.rss_url            string (relative URL to the page's feed)
+page.has_rss            bool (true when the page has a feed: the home page, `posts`,
+                        `tags` and each tag)
+page.rss_url            string (relative URL to that feed, "" without one)
 page.og_image           string (resolved Open Graph image URL)
 page.og_type            string ("article" for posts, "website" otherwise)
 page.jsonld             safe HTML (precomputed JSON-LD payload)

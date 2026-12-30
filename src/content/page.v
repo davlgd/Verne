@@ -42,6 +42,7 @@ pub mut:
 	pages_in        []&Page
 	base_url_abs    string
 	jsonld_html     string // precomputed JSON-LD <script> body, empty when N/A
+	rss_url         string // address of the feed written for this page, empty without one
 	edit_url        string // resolved cfg.edit_url with {path} substituted, empty when unset
 	chapter_no      string // hierarchical number from cfg.summary, empty if not in summary
 }
